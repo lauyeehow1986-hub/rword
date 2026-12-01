@@ -7,13 +7,13 @@ Rtools45):
 0 errors | 0 warnings | 4 notes
 
 * checking CRAN incoming feasibility ... NOTE
-  Maintainer: 'rword Contributors <maintainers@example.org>'
+  Maintainer: 'Yee How Lau <lauyeehow1986@gmail.com>'
   New submission
-  Size of tarball: 8556759 bytes
+  Size of tarball: 8873209 bytes
 
   This is the initial CRAN submission of `rword` (`0.4.0`). The source tarball
-  is 8.16 MiB (8,556,759 bytes) because `src/rust/vendor.tar.xz` (8.06 MiB /
-  8,452,464 bytes) bundles all 124 locked Rust crates (including `ooxmlsdk`,
+  is 8.46 MiB (8,873,209 bytes) because `src/rust/vendor.tar.xz` (8.06 MiB /
+  8,450,364 bytes) bundles all 124 locked Rust crates (including `ooxmlsdk`,
   `tree-sitter-r`, `rayon`, and `extendr-api`) needed for 100% offline CRAN
   compilation (`CARGO_NET_OFFLINE=true`) without network access.
 
@@ -47,9 +47,9 @@ local `src/.cargo/config.toml` (`CARGO_HOME=$(CURDIR)/.cargo`) during
 `configure` / `configure.win`, and removed after staticlib linking via
 `Makevars` / `Makevars.win` (`C_clean`) and `cleanup`.
 
-* Source tarball (`rword_0.4.0.tar.gz`) size: 8,556,759 bytes (8.16 MiB / 8.56 MB)
-* Vendored Rust archive (`src/rust/vendor.tar.xz`) size: 8,452,464 bytes (8.06 MiB / 8.45 MB)
-* Installed size (Windows x64): 23.5 Mb (`libs`: 23.0 Mb)
+* Source tarball (`rword_0.4.0.tar.gz`) size: 8,873,209 bytes (8.46 MiB / 8.87 MB)
+* Vendored Rust archive (`src/rust/vendor.tar.xz`) size: 8,450,364 bytes (8.06 MiB / 8.45 MB)
+* Installed size (Windows x64): 23.8 Mb (`libs`: 23.0 Mb)
 
 ## Downstream dependencies
 
