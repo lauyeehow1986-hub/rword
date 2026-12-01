@@ -1,0 +1,48 @@
+Package: rword
+Title: Bidirectional Rust Word Processor and Surgical OOXML Engine
+Version: 0.4.0
+Authors@R: 
+    person("Yee How", "Lau", email = "lauyeehow1986@gmail.com", role = c("aut", "cre", "cph"))
+Description: Provides a pure-Rust, Microsoft Office-independent lossless Office
+    Open XML ('OOXML', .docx) engine backed by 'ooxmlsdk' and a persistent live
+    JSON control-channel bridge to the native GPU-rendered 'WordCraft' desktop
+    word processor. Supports automatic bidirectional Code <-> Word
+    synchronization via 'tree-sitter-r' AST lenses and debounced watchers,
+    surgical live-linked statistical Content Controls ('w:sdt'), Track Changes
+    pull-back, parallel multi-document corpus analytics via 'rayon',
+    tamper-evident 'SHA-256' provenance sealing, 'PII' sanitization, and
+    font-metric preflight auditing.
+URL: https://lauyeehow1986-hub.github.io/rword/,
+    https://github.com/lauyeehow1986-hub/rword
+BugReports: https://github.com/lauyeehow1986-hub/rword/issues
+License: MIT + file LICENSE
+Encoding: UTF-8
+Language: en-US
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+SystemRequirements: Cargo (Rust's package manager), rustc (>= 1.88.0), xz
+Imports:
+    grDevices,
+    jsonlite,
+    processx,
+    tools,
+    utils
+Suggests:
+    bench,
+    flextable,
+    ggplot2,
+    gt,
+    knitr,
+    later,
+    officer,
+    ragg,
+    rmarkdown,
+    rstudioapi,
+    svglite,
+    testthat (>= 3.0.0),
+    tibble,
+    xml2
+Enhances:
+    targets
+VignetteBuilder: knitr
+Config/testthat/edition: 3

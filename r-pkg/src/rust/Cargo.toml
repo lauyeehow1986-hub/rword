@@ -1,0 +1,28 @@
+[package]
+name = "rword_r"
+version = "0.4.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Isolated workspace so R CMD INSTALL never traverses up into the monorepo root
+[workspace]
+
+[lib]
+crate-type = ["staticlib"]
+name = "rword_r"
+
+[dependencies]
+extendr-api = "0.8"
+rword-core = { path = "../../../crates/rword-core" }
+rword-ooxml = { path = "../../../crates/rword-ooxml" }
+rword-analytics = { path = "../../../crates/rword-analytics" }
+rword-wordcraft-bridge = { path = "../../../crates/rword-wordcraft-bridge" }
+rword-sync = { path = "../../../crates/rword-sync" }
+serde_json = "1.0"
+uuid = { version = "1.15", features = ["v4"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,96 @@
+---
+source: crates/rword-ooxml/tests/golden_corpus.rs
+expression: redline_bundle
+---
+{
+  "12_tracked_insertions_deletions.docx": [
+    {
+      "kind": "insertion",
+      "id": "1",
+      "author": "Dr. Alice Tan",
+      "date": "2026-11-29T08:15:00Z",
+      "text": "statistical significance",
+      "para_id": null,
+      "parent_id": null,
+      "resolved": null,
+      "context_before": "Primary endpoint achieved ",
+      "context_after": " at interim lock."
+    },
+    {
+      "kind": "deletion",
+      "id": "2",
+      "author": "Dr. Bob Lim",
+      "date": "2026-11-29T08:20:00Z",
+      "text": "nominal trend",
+      "para_id": null,
+      "parent_id": null,
+      "resolved": null,
+      "context_before": "Primary endpoint achieved ",
+      "context_after": " at interim lock."
+    }
+  ],
+  "13_tracked_format_changes.docx": [
+    {
+      "kind": "paragraph_format_change",
+      "id": "10",
+      "author": "Copy Editor",
+      "date": "2026-11-29T09:00:00Z",
+      "text": "Formatted clinical heading with tracked styling changes.",
+      "para_id": null,
+      "parent_id": null,
+      "resolved": null,
+      "context_before": null,
+      "context_after": null
+    },
+    {
+      "kind": "run_format_change",
+      "id": "11",
+      "author": "Copy Editor",
+      "date": "2026-11-29T09:05:00Z",
+      "text": "Formatted clinical heading with tracked styling changes.",
+      "para_id": null,
+      "parent_id": null,
+      "resolved": null,
+      "context_before": null,
+      "context_after": null
+    }
+  ],
+  "14_threaded_comments.docx": [
+    {
+      "kind": "comment",
+      "id": "0",
+      "author": "Biostatistician",
+      "date": "2026-11-29T10:00:00Z",
+      "text": "Verify CI rounding rule.",
+      "para_id": "1A2B3C4D",
+      "parent_id": null,
+      "resolved": true,
+      "context_before": null,
+      "context_after": null
+    },
+    {
+      "kind": "comment",
+      "id": "1",
+      "author": "Medical Writer",
+      "date": "2026-11-29T10:05:00Z",
+      "text": "Confirmed two decimals per SAP.",
+      "para_id": "2B3C4D5E",
+      "parent_id": "1A2B3C4D",
+      "resolved": true,
+      "context_before": null,
+      "context_after": null
+    },
+    {
+      "kind": "comment",
+      "id": "2",
+      "author": "Clinician",
+      "date": "2026-11-29T10:10:00Z",
+      "text": "Add sensitivity subgroup note.",
+      "para_id": "3C4D5E6F",
+      "parent_id": null,
+      "resolved": false,
+      "context_before": null,
+      "context_after": null
+    }
+  ]
+}

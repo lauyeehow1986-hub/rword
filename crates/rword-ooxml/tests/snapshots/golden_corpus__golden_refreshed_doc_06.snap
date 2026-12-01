@@ -1,0 +1,6 @@
+---
+source: crates/rword-ooxml/tests/golden_corpus.rs
+expression: refreshed_doc06
+---
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w:body><w:p><w:r><w:t>Medical writer intro prose remains invariant.</w:t></w:r></w:p><w:sdt><w:sdtPr><w:alias w:val="Primary Hazard Ratio"/><w:tag w:val="rword:binding:primary_hr"/></w:sdtPr><w:sdtContent><w:p><w:pPr><w:spacing w:after="160"/><w:jc w:val="left"/></w:pPr><w:r><w:t xml:space="preserve">HR = 0.65</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:r><w:t>Medical writer closing prose remains invariant.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>

@@ -1,0 +1,37 @@
+[package]
+name = "rword-ooxml"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["ooxmlsdk-engine"]
+# Enable full KaiserY/ooxmlsdk schema-typed engine
+ooxmlsdk-engine = ["dep:ooxmlsdk"]
+
+[dependencies]
+rword-core = { workspace = true }
+ooxmlsdk = { workspace = true, optional = true }
+quick-xml = { workspace = true }
+roxmltree = { workspace = true }
+zip = { workspace = true }
+sha2 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+insta = { workspace = true }
+proptest = { workspace = true }
+tempfile = { workspace = true }
+
+[[bench]]
+name = "ooxml_bench"
+harness = false
+
+[lints]
+workspace = true

@@ -1,0 +1,99 @@
+---
+source: crates/rword-ooxml/tests/golden_corpus.rs
+expression: preflight_bundle
+---
+{
+  "16_windows_proprietary_fonts.docx": {
+    "ok": false,
+    "font_substitutions": 5,
+    "unresolved_redlines": 0,
+    "unresolved_comments": 0,
+    "broken_refs": 0,
+    "missing_alt_text": 0,
+    "issues": [
+      {
+        "severity": "warning",
+        "category": "font_determinism",
+        "message": "Proprietary Windows font 'Calibri' detected; Linux/macOS renders may reflow.",
+        "recommendation": "Map or embed metric-compatible open font 'Carlito'."
+      },
+      {
+        "severity": "warning",
+        "category": "font_determinism",
+        "message": "Proprietary Windows font 'Cambria' detected; Linux/macOS renders may reflow.",
+        "recommendation": "Map or embed metric-compatible open font 'Caladea'."
+      },
+      {
+        "severity": "warning",
+        "category": "font_determinism",
+        "message": "Proprietary Windows font 'Times New Roman' detected; Linux/macOS renders may reflow.",
+        "recommendation": "Map or embed metric-compatible open font 'Liberation Serif'."
+      },
+      {
+        "severity": "warning",
+        "category": "font_determinism",
+        "message": "Proprietary Windows font 'Arial' detected; Linux/macOS renders may reflow.",
+        "recommendation": "Map or embed metric-compatible open font 'Liberation Sans'."
+      },
+      {
+        "severity": "warning",
+        "category": "font_determinism",
+        "message": "Proprietary Windows font 'Consolas' detected; Linux/macOS renders may reflow.",
+        "recommendation": "Map or embed metric-compatible open font 'Inconsolata'."
+      }
+    ]
+  },
+  "17_open_metric_fonts.docx": {
+    "ok": true,
+    "font_substitutions": 0,
+    "unresolved_redlines": 0,
+    "unresolved_comments": 0,
+    "broken_refs": 0,
+    "missing_alt_text": 0,
+    "issues": []
+  },
+  "18_broken_refs_and_bookmarks.docx": {
+    "ok": false,
+    "font_substitutions": 0,
+    "unresolved_redlines": 0,
+    "unresolved_comments": 0,
+    "broken_refs": 3,
+    "missing_alt_text": 0,
+    "issues": [
+      {
+        "severity": "warning",
+        "category": "broken_reference",
+        "message": "Broken REF target 'missing_tbl': no matching <w:bookmarkStart> found.",
+        "recommendation": "Restore bookmark 'missing_tbl' or update/remove the REF field."
+      },
+      {
+        "severity": "warning",
+        "category": "broken_reference",
+        "message": "Broken HYPERLINK \\l target 'missing_sec': no matching <w:bookmarkStart> found.",
+        "recommendation": "Restore bookmark 'missing_sec' or update/remove the HYPERLINK \\l field."
+      },
+      {
+        "severity": "warning",
+        "category": "broken_reference",
+        "message": "Broken internal hyperlink anchor 'missing_sec': no matching <w:bookmarkStart> found.",
+        "recommendation": "Restore bookmark 'missing_sec' or update the hyperlink."
+      }
+    ]
+  },
+  "19_missing_alt_text_images.docx": {
+    "ok": false,
+    "font_substitutions": 0,
+    "unresolved_redlines": 0,
+    "unresolved_comments": 0,
+    "broken_refs": 0,
+    "missing_alt_text": 1,
+    "issues": [
+      {
+        "severity": "warning",
+        "category": "accessibility_alt_text",
+        "message": "Drawing object 'Picture 1' is missing accessibility alt text (wp:docPr descr).",
+        "recommendation": "Provide non-empty alt_text / descr for Section 508 and WCAG accessibility."
+      }
+    ]
+  }
+}

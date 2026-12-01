@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "ERROR: 'cargo' not found on PATH. Install Rust via https://rustup.rs" >&2
+  exit 1
+fi
+
+if ! command -v rustc >/dev/null 2>&1; then
+  echo "ERROR: 'rustc' not found on PATH. Install Rust via https://rustup.rs" >&2
+  exit 1
+fi
+
+echo "Found $(rustc --version) and $(cargo --version)"
+
+if [ -f src/rust/vendor.tar.xz ]; then
+  echo "Extracting vendored Rust crates for offline Windows build..."
+  tar -xf src/rust/vendor.tar.xz -C src/rust
+  mkdir -p src/.cargo
+  cat > src/.cargo/config.toml <<'EOF'
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "rust/vendor"
+EOF
+fi

@@ -1,0 +1,110 @@
+name: rword v4 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rust-workspace:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+      - run: cargo build --release -p rword-dev-mcp
+
+  r-pkg-check:
+    name: R CMD check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Add MinGW Rust target on Windows
+        if: runner.os == 'Windows'
+        run: rustup target add x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: r-pkg/src/rust
+      - name: Install xz on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xz-utils
+      - name: Install xz on macOS
+        if: runner.os == 'macOS'
+        run: command -v xz >/dev/null 2>&1 || brew install xz
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: r-pkg
+          extra-packages: any::rcmdcheck, any::spelling, any::urlchecker
+      - name: Generate or verify offline Rust vendor tarball
+        shell: bash
+        run: |
+          if [ ! -f r-pkg/src/rust/vendor.tar.xz ]; then
+            bash scripts/vendor-for-cran.sh
+          fi
+          test -f r-pkg/src/rust/vendor.tar.xz
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          working-directory: r-pkg
+          args: 'c("--as-cran", "--no-manual")'
+          build_args: 'c("--no-manual")'
+        env:
+          CARGO_NET_OFFLINE: "true"
+          CARGO_BUILD_JOBS: "2"
+      - name: Check spelling and URLs
+        shell: Rscript {0}
+        run: |
+          spell_res <- spelling::spell_check_package("r-pkg")
+          if (nrow(spell_res) > 0) {
+            print(spell_res)
+            stop("Spell check failed with ", nrow(spell_res), " unknown word(s).", call. = FALSE)
+          }
+          url_res <- urlchecker::url_check("r-pkg")
+          if (nrow(url_res) > 0) {
+            print(url_res)
+            stop("URL check failed with ", nrow(url_res), " issue(s).", call. = FALSE)
+          }
+
+  linux-sanitizers:
+    name: Linux Sanitizers, Valgrind, Miri, Coverage & Fuzz
+    runs-on: ubuntu-latest
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, rust-src, llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov,cargo-fuzz
+      - name: Install Valgrind and system tools
+        run: sudo apt-get update && sudo apt-get install -y valgrind xz-utils
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: r-pkg
+      - name: Run Valgrind, ASan/UBSan, Miri, Coverage, and Fuzz checks
+        run: bash scripts/run-valgrind-check.sh

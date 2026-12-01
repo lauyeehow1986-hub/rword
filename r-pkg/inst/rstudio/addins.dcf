@@ -1,0 +1,24 @@
+Name: Open Active .docx in rword (WordCraft)
+Description: Launch WordCraft on the active or companion .docx document.
+Binding: rword_addin_open_docx
+Interactive: true
+
+Name: Refresh Bound R Stats in .docx
+Description: Surgically refresh <w:sdt> bindings in the target .docx.
+Binding: rword_addin_refresh_stats
+Interactive: false
+
+Name: Pull Reviewer Redlines to Console
+Description: Extract Track Changes and margin comments from a .docx to the R console.
+Binding: rword_addin_pull_redlines
+Interactive: false
+
+Name: Push Last ggplot2 Figure to rword
+Description: Render ggplot2::last_plot() and insert it into the active WordCraft window.
+Binding: rword_addin_push_last_plot
+Interactive: false
+
+Name: Toggle Live Bidirectional rword_watch()
+Description: Start or stop non-blocking bidirectional sync on the active R script.
+Binding: rword_addin_toggle_watch
+Interactive: true

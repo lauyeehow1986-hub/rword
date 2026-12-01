@@ -1,0 +1,12 @@
+* text=auto
+r-pkg/configure text eol=lf
+r-pkg/configure.win text eol=lf
+r-pkg/cleanup text eol=lf
+r-pkg/src/Makevars text eol=lf
+r-pkg/src/Makevars.win text eol=lf
+*.sh text eol=lf
+*.tar.xz binary
+*.tar.gz binary
+*.docx binary
+*.png binary
+*.pdf binary

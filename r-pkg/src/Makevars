@@ -1,0 +1,29 @@
+TARGET_DIR = ./rust/target
+LIBDIR = $(TARGET_DIR)/release
+STATLIB = $(LIBDIR)/librword_r.a
+PKG_LIBS = -L$(LIBDIR) -lrword_r
+
+all: C_clean
+
+$(SHLIB): $(STATLIB)
+
+C_clean: $(SHLIB)
+	rm -Rf $(TARGET_DIR) ./rust/vendor ./rust/crates ./rust/vendored ./rust/vendor-config.toml $(CURDIR)/.cargo
+
+$(STATLIB):
+	if [ -f ./rust/vendor.tar.xz ]; then \
+		if [ ! -f ./rust/vendored/Cargo.toml ]; then \
+			tar -xf ./rust/vendor.tar.xz -C ./rust; \
+			mkdir -p $(CURDIR)/.cargo; \
+			printf '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "rust/vendor"\n' > $(CURDIR)/.cargo/config.toml; \
+		fi; \
+		CARGO_HOME=$(CURDIR)/.cargo CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 \
+			CFLAGS="-include $(CURDIR)/rword_cran_shims.h" \
+			cargo build --release --manifest-path=./rust/vendored/Cargo.toml --target-dir $(TARGET_DIR) --offline --locked; \
+	else \
+		CARGO_BUILD_JOBS=2 CFLAGS="-include $(CURDIR)/rword_cran_shims.h" \
+			cargo build --release --manifest-path=./rust/Cargo.toml --target-dir $(TARGET_DIR); \
+	fi
+
+clean:
+	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS) $(TARGET_DIR) ./rust/vendor ./rust/crates ./rust/vendored ./rust/vendor-config.toml $(CURDIR)/.cargo

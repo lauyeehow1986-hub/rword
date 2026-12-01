@@ -1,0 +1,102 @@
+url: https://lauyeehow1986-hub.github.io/rword/
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [home, reference, articles, news]
+    right: [search]
+  components:
+    home:
+      text: Home
+      href: index.html
+
+articles:
+  - title: Guides & Benchmarks
+    contents:
+      - rword-workflow
+      - benchmarks
+
+reference:
+  - title: Document Core & Authoring
+    desc: Create, read, inspect, mail-merge, and write lossless OOXML (.docx) documents.
+    contents:
+      - rword_new
+      - rword_read_docx
+      - rword_save
+      - rword_stats
+      - rword_add_heading
+      - rword_add_paragraph
+      - rword_mail_merge
+      - print.rword_doc
+
+  - title: Surgical Bindings, Tables & Plots
+    desc: Normalize R tables and author or surgically refresh tagged <w:sdt> Content Controls.
+    contents:
+      - as_rword_table
+      - rword_add_bound_stat
+      - rword_add_table
+      - rword_add_bound_table
+      - rword_add_plot
+      - rword_refresh
+      - rword_refresh_table
+      - rword_refresh_plot
+      - print.rword_table_spec
+
+  - title: Track Changes, Diffing & Corpus Analytics
+    desc: Generate native redlined diffs, pull Track Changes/comments, and scan .docx corpora in parallel.
+    contents:
+      - rword_diff
+      - rword_pull_redlines
+      - rword_scan_corpus
+
+  - title: Provenance Sealing, Sanitization & Preflight
+    desc: Embed and verify SHA-256 provenance manifests, sanitize PII/drafts, and audit font metrics.
+    contents:
+      - rword_seal
+      - rword_verify_seal
+      - rword_sanitize
+      - rword_preflight
+      - print.rword_preflight
+
+  - title: Graphics Device, R Markdown & Quarto
+    desc: Capture high-DPI plots into .docx bindings and integrate with R Markdown and Quarto.
+    contents:
+      - rword_device
+      - rword_dev_off
+      - rword_with_device
+      - rword_document
+      - rword_use_quarto_extension
+      - print.rword_device
+
+  - title: Live WordCraft Bridge & Bidirectional Sync
+    desc: Manage the WordCraft desktop sidecar and run two-way Code <-> Word AST synchronization.
+    contents:
+      - rword_install_gui
+      - rword_open
+      - rword_close
+      - rword_cmd
+      - rword_batch
+      - rword_inspect
+      - rword_list_commands
+      - rword_export_pdf
+      - rword_save_live
+      - rword_send_plot
+      - rword_pull_table
+      - rword_index_script
+      - rword_diff_bindings
+      - rword_apply_reverse_patch
+      - rword_watch
+      - rword_stop_watch
+      - print.rword_session
+      - print.rword_watcher
+
+  - title: IDE Addins (RStudio & Positron)
+    desc: Interactive editor addin helpers for opening documents, refreshing stats, and toggling live sync.
+    contents:
+      - rword_addin_open_docx
+      - rword_addin_refresh_stats
+      - rword_addin_pull_redlines
+      - rword_addin_push_last_plot
+      - rword_addin_toggle_watch

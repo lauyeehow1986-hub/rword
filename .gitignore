@@ -1,0 +1,35 @@
+# Rust
+/target
+**/target
+**/*.rs.bk
+Cargo.lock
+
+# Vendored / local WordCraft binary cache
+bin/
+.wordcraft-cache/
+
+# R package artifacts
+r-pkg/src/*.o
+r-pkg/src/*.so
+r-pkg/src/*.dll
+r-pkg/src/*.a
+r-pkg/src/rust/vendor/
+r-pkg/src/rust/vendor.tar.xz
+r-pkg/docs/
+r-pkg/pkgdown/
+r-pkg/*.Rcheck/
+r-pkg/*.tar.gz
+.Rhistory
+.RData
+.Rproj.user/
+
+# Snapshots & QA diffs
+**/snapshots/*.snap.new
+qa-artifacts/
+*.pdf.tmp
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

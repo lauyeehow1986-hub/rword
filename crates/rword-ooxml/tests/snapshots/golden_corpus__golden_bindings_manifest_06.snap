@@ -1,0 +1,20 @@
+---
+source: crates/rword-ooxml/tests/golden_corpus.rs
+expression: manifest_val
+---
+{
+  "bindings": {
+    "primary_hr": {
+      "id": "primary_hr",
+      "inputSha256": "185cc68d375c68bdac57b68cf179e5276cc4e2d6f8a1745d2ef5e33db85d0861",
+      "kind": "inline_stat",
+      "updatedAtUtc": "<NORMALIZED_UTC>"
+    }
+  },
+  "matched_controls": 1,
+  "refreshed_binding_ids": [
+    "primary_hr"
+  ],
+  "schema_version": 1,
+  "updated_at_utc": "<NORMALIZED_UTC>"
+}

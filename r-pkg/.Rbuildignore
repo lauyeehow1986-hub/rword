@@ -1,0 +1,15 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^src/rust/target$
+^src/rust/vendor$
+^src/rust/Cargo\.lock$
+^src/\.cargo$
+^src/rust/\.cargo$
+^src/rust/crates$
+^src/rust/vendored$
+^src/rust/vendor-config\.toml$
+^cran-comments\.md$
+^_pkgdown\.yml$
+^pkgdown$
+^docs$
+^\.github$

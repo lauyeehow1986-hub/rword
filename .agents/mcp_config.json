@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "rword-dev-mcp": {
+      "command": "${workspaceFolder}/target/release/rword-dev-mcp",
+      "args": ["--workspace", "${workspaceFolder}"],
+      "env": {
+        "RUST_LOG": "info"
+      }
+    },
+    "wordcraft-live": {
+      "command": "wordcraft-cli",
+      "args": ["mcp", "--connect", "127.0.0.1:7981"],
+      "env": {
+        "RUST_LOG": "warn"
+      }
+    }
+  }
+}

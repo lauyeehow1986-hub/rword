@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build CRAN Tarball & GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install xz-utils
+        run: sudo apt-get update && sudo apt-get install -y xz-utils
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: r-pkg
+          extra-packages: any::rcmdcheck
+      - name: Vendor Rust crates for offline CRAN build
+        run: bash scripts/vendor-for-cran.sh
+      - name: Build R source tarball
+        run: R CMD build --no-manual r-pkg
+      - name: Check R source tarball (--as-cran offline)
+        run: CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 R CMD check --as-cran --no-manual rword_*.tar.gz
+      - name: Generate SHA256SUMS.txt
+        run: sha256sum rword_*.tar.gz r-pkg/src/rust/vendor.tar.xz > SHA256SUMS.txt
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rword-cran-release-artifacts
+          path: |
+            rword_*.tar.gz
+            r-pkg/src/rust/vendor.tar.xz
+            SHA256SUMS.txt
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            rword_*.tar.gz
+            r-pkg/src/rust/vendor.tar.xz
+            SHA256SUMS.txt
+          generate_release_notes: true

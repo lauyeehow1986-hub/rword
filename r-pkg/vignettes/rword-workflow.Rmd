@@ -1,0 +1,155 @@
+---
+title: "End-to-End Reproducible Word Authoring with rword"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{End-to-End Reproducible Word Authoring with rword}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+`rword` provides a pure-Rust, Office-independent OOXML (`.docx`) engine with
+surgical `<w:sdt>` statistical bindings, native Track Changes diffing and
+reconciliation, tamper-evident SHA-256 provenance sealing, and font-metric
+preflight auditing.
+
+## 1. Workspace Setup
+
+All generated artifacts are written inside an isolated temporary directory so
+vignette execution remains completely self-contained.
+
+```{r workspace}
+library(rword)
+
+work_dir <- tempfile("rword_vignette_")
+dir.create(work_dir, recursive = TRUE, showWarnings = FALSE)
+```
+
+## 2. Authoring a Bound Report with Tables and Figures
+
+We construct a clean report containing medical-writer narrative alongside
+tagged `<w:sdt>` regions for an inline statistic, a cohort summary table
+(optionally previewed via `flextable` or `gt` when installed), and a figure
+(rendered with `ggplot2` when available, or base graphics otherwise).
+
+```{r author}
+cohort_df <- aggregate(mpg ~ cyl, data = mtcars, FUN = function(x) round(mean(x), 2))
+names(cohort_df) <- c("Cylinders", "Mean_MPG")
+
+if (requireNamespace("flextable", quietly = TRUE)) {
+  ft_preview <- flextable::flextable(cohort_df)
+  ft_preview <- flextable::autofit(ft_preview)
+}
+
+if (requireNamespace("gt", quietly = TRUE)) {
+  gt_preview <- gt::gt(cohort_df)
+}
+
+plot_obj <- if (requireNamespace("ggplot2", quietly = TRUE)) {
+  ggplot2::ggplot(cohort_df, ggplot2::aes(x = factor(Cylinders), y = Mean_MPG)) +
+    ggplot2::geom_col(fill = "#2C6E9B") +
+    ggplot2::labs(
+      title = "Mean Fuel Efficiency by Cylinder Group",
+      x = "Cylinders",
+      y = "Mean MPG"
+    ) +
+    ggplot2::theme_minimal()
+} else {
+  function() {
+    graphics::barplot(
+      cohort_df$Mean_MPG,
+      names.arg = cohort_df$Cylinders,
+      col = "#2C6E9B",
+      main = "Mean Fuel Efficiency by Cylinder Group",
+      xlab = "Cylinders",
+      ylab = "Mean MPG"
+    )
+  }
+}
+
+doc <- rword_new() |>
+  rword_add_heading("Phase III Efficacy Summary", level = 1L) |>
+  rword_add_paragraph(
+    "Medical writer commentary remains untouched across statistical refreshes."
+  ) |>
+  rword_add_bound_stat(
+    binding_id = "primary_hr",
+    text = "HR = 0.72 (95% CI 0.58-0.89, p = 0.002)",
+    alias = "Primary Hazard Ratio"
+  ) |>
+  rword_add_bound_table(
+    binding_id = "cohort_summary",
+    df = cohort_df,
+    alias = "Cohort Summary"
+  ) |>
+  rword_add_plot(
+    binding_id = "fig_efficacy",
+    plot = plot_obj,
+    width_in = 5.5,
+    height_in = 3.5,
+    dpi = 150,
+    format = "png",
+    alias = "Efficacy Bar Chart",
+    alt_text = "Mean MPG grouped by cylinder count"
+  )
+
+v1_docx <- file.path(work_dir, "report_v1.docx")
+rword_save(doc, v1_docx)
+file.exists(v1_docx)
+```
+
+## 3. Surgical `<w:sdt>` Refresh and Native `.docx` Diffing
+
+When interim data arrive, `rword_refresh()` updates only the targeted `<w:sdt>`
+Content Control in `v1_docx` and writes `v2_docx`, leaving surrounding prose and
+untouched OPC parts intact. `rword_diff()` then produces a redlined `.docx`
+comparing the two versions, and `rword_pull_redlines()` extracts every
+`<w:ins>` and `<w:del>` record as a structured `data.frame`.
+
+```{r refresh-and-diff}
+v2_docx <- file.path(work_dir, "report_v2.docx")
+matched <- rword_refresh(
+  v1_docx,
+  bindings = list(primary_hr = "HR = 0.68 (95% CI 0.55-0.84, p = 0.0005)"),
+  output_path = v2_docx
+)
+matched
+
+diff_docx <- file.path(work_dir, "report_diff.docx")
+diff_summary <- rword_diff(v1_docx, v2_docx, diff_docx, author = "Biostatistician")
+diff_summary
+
+redlines <- rword_pull_redlines(diff_docx)
+redlines[, c("kind", "author", "text")]
+```
+
+## 4. GxP Provenance Sealing and Preflight Auditing
+
+Finally, we embed a `schemaVersion = 2` SHA-256 provenance seal covering all
+semantic OOXML parts, verify its integrity, and run font-metric / readiness
+preflight checks.
+
+```{r seal-and-preflight}
+seal <- rword_seal(
+  v2_docx,
+  source_note = "vignettes/rword-workflow.Rmd",
+  include_session_info = TRUE
+)
+seal$schema_version
+
+verification <- rword_verify_seal(v2_docx)
+verification$intact
+
+preflight <- rword_preflight(v2_docx)
+preflight
+```
+
+```{r cleanup, include = FALSE}
+unlink(work_dir, recursive = TRUE)
+```

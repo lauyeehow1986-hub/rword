@@ -1,0 +1,142 @@
+---
+title: "Performance Benchmarks: rword vs. officer and docxtractr"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Performance Benchmarks: rword vs. officer and docxtractr}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+`rword` compiles its OOXML (`rword-ooxml`), parallel corpus analytics
+(`rword-analytics`), and incremental R AST sync (`rword-sync`) engines to
+native Rust machine code via `extendr`. This vignette summarizes how the Rust
+benchmark suite (`criterion`) and the R comparison suite (`bench::mark`) are
+structured and runs a lightweight, CRAN-safe demonstration inside `tempdir()`.
+
+## 1. Benchmark Architecture
+
+The repository includes two complementary benchmark layers:
+
+1. **Rust `criterion` micro- and throughput benchmarks** (`cargo bench`):
+   - `crates/rword-ooxml/benches/ooxml_bench.rs`: `read_docx()`,
+     `parse_document_xml()`, surgical `<w:sdt>` text/table binding refresh,
+     Track Changes / comment extraction (`extract_redlines()`), and SHA-256
+     provenance sealing (`seal_package()`, `verify_package_seal()`).
+   - `crates/rword-analytics/benches/analytics_bench.rs`: parallel `rayon`
+     corpus scanning (`scan_corpus_parallel()` and `scan_corpus_columnar()`)
+     over 100-file and 1,000-file `.docx` corpora.
+   - `crates/rword-sync/benches/sync_bench.rs`: `tree-sitter-r` AST indexing
+     (`index_r_script()`), incremental dirty-binding diffing
+     (`diff_dirty_bindings()`), and reverse `ggplot2::labs()` / plot-resize
+     AST patching (`apply_viewer_mutation()`).
+2. **R end-to-end comparative harness** (`benches/r_benchmark.R`):
+   - Compares `rword_read_docx()`, `rword_refresh()`, and
+     `rword_scan_corpus()` against `officer` and `docxtractr` on a synthetic
+     ~500-page `.docx` and a 1,000-file `.docx` corpus using `bench::mark()`.
+
+## 2. Lightweight In-Vignette Smoke Timing
+
+To keep `R CMD check` fast (< 5 seconds) and completely self-contained, this
+vignette generates a small 20-document corpus inside `tempdir()`, measures
+surgical `<w:sdt>` refresh and parallel corpus scanning, and cleans up
+immediately afterward.
+
+```{r rword-quick-bench}
+library(rword)
+
+bench_dir <- tempfile("rword_vig_bench_")
+dir.create(bench_dir, recursive = TRUE, showWarnings = FALSE)
+
+tbl <- data.frame(
+  Endpoint = c("OS", "PFS"),
+  HR = c("0.72", "0.68"),
+  stringsAsFactors = FALSE
+)
+
+tpl_docx <- file.path(bench_dir, "template.docx")
+doc <- rword_new() |>
+  rword_add_heading("Benchmark Fixture", level = 1L) |>
+  rword_add_paragraph("Medical writer prose stays intact across refreshes.") |>
+  rword_add_bound_stat("primary_hr", "HR = 0.72", alias = "Primary HR") |>
+  rword_add_bound_table("efficacy_tbl", tbl)
+rword_save(doc, tpl_docx)
+
+refreshed_docx <- file.path(bench_dir, "refreshed.docx")
+refresh_time <- system.time({
+  matched <- rword_refresh(
+    tpl_docx,
+    bindings = list(primary_hr = "HR = 0.68 (p = 0.0005)"),
+    output_path = refreshed_docx
+  )
+})
+matched
+refresh_time[["elapsed"]]
+
+corpus_dir <- file.path(bench_dir, "corpus_20")
+dir.create(corpus_dir, recursive = TRUE, showWarnings = FALSE)
+corpus_paths <- file.path(corpus_dir, sprintf("doc_%02d.docx", seq_len(20L)))
+invisible(vapply(corpus_paths, function(p) file.copy(refreshed_docx, p, overwrite = TRUE), logical(1L)))
+
+scan_time <- system.time({
+  scan_df <- rword_scan_corpus(corpus_paths, pattern = "HR = 0\\.[0-9]+")
+})
+nrow(scan_df)
+all(scan_df$ok)
+scan_time[["elapsed"]]
+```
+
+## 3. Optional Comparative Timing with `bench` and `officer`
+
+When `bench` and `officer` are installed locally, we can compare `rword_read_docx()`
+and `rword_scan_corpus()` directly on the temporary fixture. During headless checks
+where optional benchmark dependencies are not installed, this chunk is skipped
+cleanly.
+
+```{r optional-compare}
+has_compare_pkgs <- requireNamespace("bench", quietly = TRUE) &&
+  requireNamespace("officer", quietly = TRUE)
+
+if (has_compare_pkgs) {
+  cmp_seed <- file.path(bench_dir, "cmp_seed.docx")
+  print(officer::read_docx(), target = cmp_seed)
+  cmp_docx <- file.path(bench_dir, "cmp_fixture.docx")
+  rword_read_docx(cmp_seed) |>
+    rword_add_heading("Benchmark Fixture", level = 1L) |>
+    rword_add_bound_stat("primary_hr", "HR = 0.68", alias = "Primary HR") |>
+    rword_add_bound_table("efficacy_tbl", tbl) |>
+    rword_save(cmp_docx)
+  cmp_paths <- file.path(bench_dir, sprintf("cmp_%02d.docx", seq_len(20L)))
+  invisible(vapply(cmp_paths, function(p) file.copy(cmp_docx, p, overwrite = TRUE), logical(1L)))
+
+  cmp <- bench::mark(
+    rword_read = {
+      d <- rword_read_docx(cmp_docx)
+      rword_stats(d)
+    },
+    officer_read = {
+      d <- officer::read_docx(cmp_docx)
+      officer::docx_summary(d)
+    },
+    rword_corpus_20 = rword_scan_corpus(cmp_paths, pattern = "HR = 0\\.[0-9]+"),
+    officer_corpus_20 = lapply(cmp_paths, function(p) {
+      officer::docx_summary(officer::read_docx(p))
+    }),
+    iterations = 3L,
+    check = FALSE
+  )
+  cmp[, c("expression", "median", "itr/sec", "mem_alloc")]
+} else {
+  message("Install 'bench' and 'officer' (and optionally 'docxtractr') to run full comparative timings via benches/r_benchmark.R.")
+}
+```
+
+```{r cleanup, include = FALSE}
+unlink(bench_dir, recursive = TRUE)
+```

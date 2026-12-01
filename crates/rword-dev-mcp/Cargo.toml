@@ -1,0 +1,31 @@
+[package]
+name = "rword-dev-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "rword-dev-mcp"
+path = "src/main.rs"
+
+[dependencies]
+rword-core = { workspace = true }
+rword-ooxml = { workspace = true }
+rword-analytics = { workspace = true }
+rword-wordcraft-bridge = { workspace = true }
+rword-sync = { workspace = true }
+rmcp = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+tokio = { workspace = true }
+clap = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tempfile = { workspace = true }
+png = { workspace = true }
+
+[lints]
+workspace = true
