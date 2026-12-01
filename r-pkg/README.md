@@ -1,4 +1,4 @@
-# rword <img src="man/figures/01-clinical-report-docx.png" align="right" width="210" alt="rword clinical DOCX preview" />
+# rword <a href="https://lauyeehow1986-hub.github.io/rword/"><img src="man/figures/logo.png" align="right" height="139" alt="rword logo" /></a>
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/lauyeehow1986-hub/rword/actions/workflows/ci.yml/badge.svg)](https://github.com/lauyeehow1986-hub/rword/actions/workflows/ci.yml)

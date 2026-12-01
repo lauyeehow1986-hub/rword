@@ -1,4 +1,4 @@
-# `rword` — Bidirectional Rust Word Processor & Surgical OOXML Engine for R
+# `rword` — Bidirectional Rust Word Processor & Surgical OOXML Engine for R <a href="https://lauyeehow1986-hub.github.io/rword/"><img src="r-pkg/man/figures/logo.png" align="right" height="139" alt="rword logo" /></a>
 
 [![R-CMD-check](https://github.com/lauyeehow1986-hub/rword/actions/workflows/ci.yml/badge.svg)](https://github.com/lauyeehow1986-hub/rword/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue.svg)](https://lauyeehow1986-hub.github.io/rword/)
