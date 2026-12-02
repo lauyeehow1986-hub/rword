@@ -19,8 +19,9 @@ pub use opc::{OpcPackage, embed_media_asset};
 pub use surgical::{
     BINDINGS_MANIFEST_PART, PROVENANCE_PART, SOURCEMAP_PART, extract_redlines, file_sha256,
     generate_redline_patch, preflight_package, read_sourcemap_json, refresh_image_bindings,
-    refresh_sdt_bindings, refresh_text_bindings, sanitize_package, sanitize_package_with_options,
-    seal_package, seal_package_with_env, verify_package_seal, write_sourcemap_json,
+    refresh_sdt_bindings, refresh_text_bindings, sanitize_package, sanitize_package_full,
+    sanitize_package_with_options, seal_package, seal_package_with_env, verify_package_seal,
+    write_sourcemap_json,
 };
 
 #[derive(Debug, Error)]

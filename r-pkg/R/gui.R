@@ -68,6 +68,7 @@
 
   media_val <- .gui_or(stats_obj$media, snap$media)
   paragraphs <- as_int(.gui_or(stats_obj$paragraphs, snap$paragraphs), 0L)
+  editable_paragraphs <- if (is.list(snap$paragraphs)) snap$paragraphs else list()
   tables <- as_int(.gui_or(stats_obj$tables, snap$tables), 0L)
   bindings_list <- .gui_or(snap$bindings, list())
   bindings_count <- as_int(.gui_or(stats_obj$bindings, snap$bindings_count), length(bindings_list))
@@ -88,6 +89,7 @@
   list(
     document_html = as.character(.gui_or(snap$document_html, ""))[[1L]],
     paragraphs = paragraphs,
+    editable_paragraphs = editable_paragraphs,
     tables = tables,
     bindings_count = bindings_count,
     media = media_count,
@@ -97,6 +99,18 @@
     seal = seal_obj,
     preflight = preflight_obj
   )
+}
+
+.gui_notify_message <- function(msg, type = "message") {
+  tryCatch(shiny::showNotification(msg, type = type), error = function(e) NULL)
+}
+
+.gui_notify_error <- function(err, notice_rv = NULL) {
+  msg <- paste("Error:", conditionMessage(err))
+  if (is.function(notice_rv)) {
+    notice_rv(msg)
+  }
+  .gui_notify_message(msg, type = "error")
 }
 
 .open_preview_html <- function(output_html) {
@@ -340,6 +354,11 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
                 shiny::textInput("stat_alias", "Alias (optional)", placeholder = "Primary HR", width = "100%"),
                 shiny::textInput("stat_text", "Initial text", placeholder = "HR = 0.72 (p = 0.002)", width = "100%"),
                 shiny::actionButton("add_stat_btn", "Append Bound Stat")
+              ),
+              htmltools::tags$div(
+                class = "rword-card",
+                htmltools::tags$strong("Edit / Delete Paragraphs"),
+                shiny::uiOutput("paragraph_editor")
               )
             )
           ),
@@ -347,6 +366,20 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
             title = "Redlines & Audit",
             htmltools::tags$div(
               style = "padding-top:12px;",
+              htmltools::tags$div(
+                class = "rword-card",
+                shiny::checkboxInput(
+                  "sanitize_redact_pii",
+                  "Redact body-text PII (SG NRIC/FIN, email, phone, SSN)",
+                  value = TRUE
+                ),
+                shiny::textInput(
+                  "sanitize_pii_pattern",
+                  "Optional custom PII regex",
+                  placeholder = "e.g. PAT-[0-9]{6}",
+                  width = "100%"
+                )
+              ),
               htmltools::tags$div(
                 style = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;",
                 shiny::actionButton("seal_btn", "Seal (GxP SHA-256)", class = "btn-success"),
@@ -491,101 +524,217 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
     })
 
     shiny::observeEvent(input$refresh_bindings, {
-      snap <- snapshot()
-      bindings <- snap$bindings
-      if (length(bindings) == 0L) {
-        shiny::showNotification("No bindings available to refresh.", type = "warning")
-        return()
-      }
-      updates <- list()
-      for (i in seq_along(bindings)) {
-        b <- bindings[[i]]
-        bid <- as.character(.gui_or(b$binding_id, ""))[[1L]]
-        kind <- tolower(as.character(.gui_or(b$kind, "inline_stat"))[[1L]])
-        if (!nzchar(bid) || kind %in% c("table", "plot")) {
-          next
+      tryCatch({
+        snap <- snapshot()
+        bindings <- snap$bindings
+        if (length(bindings) == 0L) {
+          .gui_notify_message("No bindings available to refresh.", type = "warning")
+          return()
         }
-        val <- input[[paste0("rword_bind_", i)]]
-        if (!is.null(val)) {
-          updates[[bid]] <- as.character(val)[[1L]]
+        updates <- list()
+        for (i in seq_along(bindings)) {
+          b <- bindings[[i]]
+          bid <- as.character(.gui_or(b$binding_id, ""))[[1L]]
+          kind <- tolower(as.character(.gui_or(b$kind, "inline_stat"))[[1L]])
+          if (!nzchar(bid) || kind %in% c("table", "plot")) {
+            next
+          }
+          val <- input[[paste0("rword_bind_", i)]]
+          if (!is.null(val)) {
+            updates[[bid]] <- as.character(val)[[1L]]
+          }
         }
-      }
-      if (length(updates) == 0L) {
-        shiny::showNotification("No editable text <w:sdt> bindings matched.", type = "warning")
-        return()
-      }
-      matched <- rword_refresh(docx_path, updates)
-      doc_rev(doc_rev() + 1L)
-      shiny::showNotification(sprintf("Refreshed %d binding(s).", as.integer(matched)), type = "message")
+        if (length(updates) == 0L) {
+          .gui_notify_message("No editable text <w:sdt> bindings matched.", type = "warning")
+          return()
+        }
+        matched <- rword_refresh(docx_path, updates)
+        doc_rev(doc_rev() + 1L)
+        .gui_notify_message(sprintf("Refreshed %d binding(s).", as.integer(matched)), type = "message")
+      }, error = function(e) .gui_notify_error(e))
     })
 
     shiny::observeEvent(input$add_heading_btn, {
-      txt <- .scalar_chr(input$heading_text, na_string = "")
-      if (!nzchar(trimws(txt))) {
-        shiny::showNotification("Enter heading text before appending.", type = "warning")
-        return()
-      }
-      lvl <- suppressWarnings(as.integer(input$heading_level)[[1L]])
-      if (is.na(lvl) || lvl < 1L || lvl > 9L) lvl <- 1L
-      doc <- rword_read_docx(docx_path)
-      rword_add_heading(doc, txt, level = lvl)
-      rword_save(doc, docx_path)
-      doc_rev(doc_rev() + 1L)
-      shiny::updateTextInput(session, "heading_text", value = "")
+      tryCatch({
+        txt <- .scalar_chr(input$heading_text, na_string = "")
+        if (!nzchar(trimws(txt))) {
+          .gui_notify_message("Enter heading text before appending.", type = "warning")
+          return()
+        }
+        lvl <- suppressWarnings(as.integer(input$heading_level)[[1L]])
+        if (is.na(lvl) || lvl < 1L || lvl > 9L) lvl <- 1L
+        doc <- rword_read_docx(docx_path)
+        rword_add_heading(doc, txt, level = lvl)
+        rword_save(doc, docx_path)
+        doc_rev(doc_rev() + 1L)
+        shiny::updateTextInput(session, "heading_text", value = "")
+      }, error = function(e) .gui_notify_error(e))
     })
 
     shiny::observeEvent(input$add_para_btn, {
-      txt <- .scalar_chr(input$para_text, na_string = "")
-      if (!nzchar(trimws(txt))) {
-        shiny::showNotification("Enter paragraph text before appending.", type = "warning")
-        return()
-      }
-      doc <- rword_read_docx(docx_path)
-      rword_add_paragraph(doc, txt, bold = isTRUE(input$para_bold), italic = isTRUE(input$para_italic))
-      rword_save(doc, docx_path)
-      doc_rev(doc_rev() + 1L)
-      shiny::updateTextAreaInput(session, "para_text", value = "")
+      tryCatch({
+        txt <- .scalar_chr(input$para_text, na_string = "")
+        if (!nzchar(trimws(txt))) {
+          .gui_notify_message("Enter paragraph text before appending.", type = "warning")
+          return()
+        }
+        doc <- rword_read_docx(docx_path)
+        rword_add_paragraph(doc, txt, bold = isTRUE(input$para_bold), italic = isTRUE(input$para_italic))
+        rword_save(doc, docx_path)
+        doc_rev(doc_rev() + 1L)
+        shiny::updateTextAreaInput(session, "para_text", value = "")
+      }, error = function(e) .gui_notify_error(e))
     })
 
     shiny::observeEvent(input$add_stat_btn, {
-      bid <- trimws(.scalar_chr(input$stat_binding_id, na_string = ""))
-      if (!nzchar(bid)) {
-        shiny::showNotification("Enter a non-empty Binding ID.", type = "warning")
-        return()
+      tryCatch({
+        bid <- trimws(.scalar_chr(input$stat_binding_id, na_string = ""))
+        if (!nzchar(bid)) {
+          .gui_notify_message("Enter a non-empty Binding ID.", type = "warning")
+          return()
+        }
+        alias <- trimws(.scalar_chr(input$stat_alias, na_string = ""))
+        if (!nzchar(alias)) alias <- bid
+        txt <- .scalar_chr(input$stat_text, na_string = "")
+        doc <- rword_read_docx(docx_path)
+        rword_add_bound_stat(doc, binding_id = bid, text = txt, alias = alias)
+        rword_save(doc, docx_path)
+        doc_rev(doc_rev() + 1L)
+        shiny::updateTextInput(session, "stat_binding_id", value = "")
+        shiny::updateTextInput(session, "stat_alias", value = "")
+        shiny::updateTextInput(session, "stat_text", value = "")
+      }, error = function(e) .gui_notify_error(e))
+    })
+
+    output$paragraph_editor <- shiny::renderUI({
+      snap <- snapshot()
+      paras <- snap$editable_paragraphs
+      if (length(paras) == 0L) {
+        return(htmltools::tags$p(
+          class = "rword-readonly-note",
+          "No top-level editable paragraphs in this document yet."
+        ))
       }
-      alias <- trimws(.scalar_chr(input$stat_alias, na_string = ""))
-      if (!nzchar(alias)) alias <- bid
-      txt <- .scalar_chr(input$stat_text, na_string = "")
-      doc <- rword_read_docx(docx_path)
-      rword_add_bound_stat(doc, binding_id = bid, text = txt, alias = alias)
-      rword_save(doc, docx_path)
-      doc_rev(doc_rev() + 1L)
-      shiny::updateTextInput(session, "stat_binding_id", value = "")
-      shiny::updateTextInput(session, "stat_alias", value = "")
-      shiny::updateTextInput(session, "stat_text", value = "")
+      choice_vals <- vapply(paras, function(p) as.character(p$block_index[[1L]]), character(1L))
+      choice_names <- vapply(paras, function(p) {
+        idx <- as.integer(p$block_index[[1L]])
+        lvl_tag <- if (!is.null(p$heading_level) && length(p$heading_level) > 0L) {
+          sprintf(" H%d", as.integer(p$heading_level[[1L]]))
+        } else {
+          ""
+        }
+        raw_txt <- trimws(.scalar_chr(p$text, na_string = ""))
+        preview <- if (nchar(raw_txt) > 48L) paste0(substr(raw_txt, 1L, 45L), "...") else if (nzchar(raw_txt)) raw_txt else "(empty)"
+        sprintf("[%d%s] %s", idx + 1L, lvl_tag, preview)
+      }, character(1L))
+      choices <- stats::setNames(choice_vals, choice_names)
+      cur_sel <- shiny::isolate(.scalar_chr(input$edit_para_idx, na_string = ""))
+      selected <- if (nzchar(cur_sel) && (cur_sel %in% choice_vals)) cur_sel else choice_vals[[length(choice_vals)]]
+      cur_para <- paras[[match(selected, choice_vals)]]
+
+      htmltools::tagList(
+        shiny::selectInput("edit_para_idx", "Select paragraph", choices = choices, selected = selected, width = "100%"),
+        shiny::textAreaInput("edit_para_text", "Updated text", value = .scalar_chr(cur_para$text, na_string = ""), rows = 3L, width = "100%"),
+        htmltools::tags$div(
+          style = "display:flex;gap:14px;",
+          shiny::checkboxInput("edit_para_bold", "Bold", value = isTRUE(cur_para$bold)),
+          shiny::checkboxInput("edit_para_italic", "Italic", value = isTRUE(cur_para$italic))
+        ),
+        htmltools::tags$div(
+          style = "display:flex;gap:8px;flex-wrap:wrap;",
+          shiny::actionButton("update_para_btn", "Update Paragraph", class = "btn-primary"),
+          shiny::actionButton("delete_para_btn", "Delete Paragraph", class = "btn-danger")
+        )
+      )
+    })
+
+    shiny::observeEvent(input$edit_para_idx, {
+      sel <- .scalar_chr(input$edit_para_idx, na_string = "")
+      if (!nzchar(sel)) return()
+      paras <- snapshot()$editable_paragraphs
+      if (length(paras) == 0L) return()
+      vals <- vapply(paras, function(p) as.character(p$block_index[[1L]]), character(1L))
+      hit <- match(sel, vals)
+      if (is.na(hit)) return()
+      cur_para <- paras[[hit]]
+      tryCatch({
+        shiny::updateTextAreaInput(session, "edit_para_text", value = .scalar_chr(cur_para$text, na_string = ""))
+        shiny::updateCheckboxInput(session, "edit_para_bold", value = isTRUE(cur_para$bold))
+        shiny::updateCheckboxInput(session, "edit_para_italic", value = isTRUE(cur_para$italic))
+      }, error = function(e) NULL)
+    }, ignoreInit = TRUE)
+
+    shiny::observeEvent(input$update_para_btn, {
+      tryCatch({
+        idx <- suppressWarnings(as.integer(.scalar_chr(input$edit_para_idx, na_string = "")))
+        if (is.na(idx) || idx < 0L) {
+          .gui_notify_message("Select a paragraph to update.", type = "warning")
+          return()
+        }
+        rword_update_paragraph_docx(
+          docx_path,
+          idx,
+          .scalar_chr(input$edit_para_text, na_string = ""),
+          isTRUE(input$edit_para_bold),
+          isTRUE(input$edit_para_italic)
+        )
+        doc_rev(doc_rev() + 1L)
+        .gui_notify_message("Updated paragraph.", type = "message")
+      }, error = function(e) .gui_notify_error(e))
+    })
+
+    shiny::observeEvent(input$delete_para_btn, {
+      tryCatch({
+        idx <- suppressWarnings(as.integer(.scalar_chr(input$edit_para_idx, na_string = "")))
+        if (is.na(idx) || idx < 0L) {
+          .gui_notify_message("Select a paragraph to delete.", type = "warning")
+          return()
+        }
+        rword_delete_paragraph_docx(docx_path, idx)
+        doc_rev(doc_rev() + 1L)
+        .gui_notify_message("Deleted paragraph.", type = "message")
+      }, error = function(e) .gui_notify_error(e))
     })
 
     shiny::observeEvent(input$seal_btn, {
-      seal <- rword_seal(docx_path, source_note = "rword_gui")
-      doc_rev(doc_rev() + 1L)
-      audit_notice(sprintf("Sealed document at %s (SHA-256: %s...)", seal$sealed_at_utc, substr(seal$document_xml_sha256, 1L, 12L)))
+      tryCatch({
+        seal <- rword_seal(docx_path, source_note = "rword_gui")
+        doc_rev(doc_rev() + 1L)
+        audit_notice(sprintf("Sealed document at %s (SHA-256: %s...)", seal$sealed_at_utc, substr(seal$document_xml_sha256, 1L, 12L)))
+      }, error = function(e) .gui_notify_error(e, audit_notice))
     })
 
     shiny::observeEvent(input$verify_seal_btn, {
-      ver <- rword_verify_seal(docx_path)
-      msg <- if (isTRUE(ver$intact)) {
-        "GxP SHA-256 seal is INTACT."
-      } else {
-        "GxP SHA-256 seal is MISSING or TAMPERED."
-      }
-      audit_notice(msg)
-      shiny::showNotification(msg, type = if (isTRUE(ver$intact)) "message" else "error")
+      tryCatch({
+        ver <- rword_verify_seal(docx_path)
+        msg <- if (isTRUE(ver$intact)) {
+          "GxP SHA-256 seal is INTACT."
+        } else {
+          "GxP SHA-256 seal is MISSING or TAMPERED."
+        }
+        audit_notice(msg)
+        .gui_notify_message(msg, type = if (isTRUE(ver$intact)) "message" else "error")
+      }, error = function(e) .gui_notify_error(e, audit_notice))
     })
 
     shiny::observeEvent(input$sanitize_btn, {
-      removed <- rword_sanitize(docx_path, docx_path)
-      doc_rev(doc_rev() + 1L)
-      audit_notice(sprintf("Sanitized PII and revision history (%d item(s) removed).", as.integer(removed)))
+      tryCatch({
+        rep <- rword_sanitize(
+          docx_path,
+          docx_path,
+          redact_text_pii = isTRUE(input$sanitize_redact_pii),
+          pii_pattern = .scalar_chr(input$sanitize_pii_pattern, na_string = ""),
+          detailed = TRUE
+        )
+        doc_rev(doc_rev() + 1L)
+        total_cnt <- as.integer(.gui_or(rep$total_removed, 0L))
+        pii_cnt <- as.integer(.gui_or(rep$text_redactions, 0L))
+        meta_cnt <- max(0L, total_cnt - pii_cnt)
+        audit_notice(sprintf(
+          "Sanitized document (%d total item(s): %d text PII redaction(s), %d metadata/revision item(s)).",
+          total_cnt, pii_cnt, meta_cnt
+        ))
+      }, error = function(e) .gui_notify_error(e, audit_notice))
     })
 
     output$audit_status_msg <- shiny::renderUI({
@@ -687,37 +836,39 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
     })
 
     shiny::observeEvent(input$apply_labs_btn, {
-      if (is.null(script_path) || !nzchar(script_path) || !file.exists(script_path)) {
-        return()
-      }
-      bid <- .scalar_chr(input$ast_binding_id, na_string = "")
-      if (!nzchar(bid)) {
-        shiny::showNotification("Select a target binding ID.", type = "warning")
-        return()
-      }
-      opt_str <- function(val) {
-        s <- trimws(.scalar_chr(val, na_string = ""))
-        if (nzchar(s)) s else NULL
-      }
-      mutation <- list(
-        kind = "update_ggplot_labs",
-        binding_id = bid,
-        title = opt_str(input$ast_lab_title),
-        subtitle = opt_str(input$ast_lab_subtitle),
-        caption = opt_str(input$ast_lab_caption),
-        x = opt_str(input$ast_lab_x),
-        y = opt_str(input$ast_lab_y)
-      )
-      mutation <- mutation[!vapply(mutation, is.null, logical(1L))]
-      outcome <- rword_apply_reverse_patch(script_path, mutation, use_ide_buffer = FALSE)
-      script_rev(script_rev() + 1L)
-      if (identical(outcome$status, "applied")) {
-        sync_notice(sprintf("Applied UpdateGgplotLabs AST patch to '%s'.", bid))
-      } else if (identical(outcome$status, "locked_review_note")) {
-        sync_notice(sprintf("Shielded '%s' (computed_locked): %s", bid, .gui_or(outcome$suggested_comment, "Refused silent overwrite.")))
-      } else {
-        sync_notice(sprintf("Reverse patch status for '%s': %s", bid, .gui_or(outcome$status, "unknown")))
-      }
+      tryCatch({
+        if (is.null(script_path) || !nzchar(script_path) || !file.exists(script_path)) {
+          return()
+        }
+        bid <- .scalar_chr(input$ast_binding_id, na_string = "")
+        if (!nzchar(bid)) {
+          .gui_notify_message("Select a target binding ID.", type = "warning")
+          return()
+        }
+        opt_str <- function(val) {
+          s <- trimws(.scalar_chr(val, na_string = ""))
+          if (nzchar(s)) s else NULL
+        }
+        mutation <- list(
+          kind = "update_ggplot_labs",
+          binding_id = bid,
+          title = opt_str(input$ast_lab_title),
+          subtitle = opt_str(input$ast_lab_subtitle),
+          caption = opt_str(input$ast_lab_caption),
+          x = opt_str(input$ast_lab_x),
+          y = opt_str(input$ast_lab_y)
+        )
+        mutation <- mutation[!vapply(mutation, is.null, logical(1L))]
+        outcome <- rword_apply_reverse_patch(script_path, mutation, use_ide_buffer = FALSE)
+        script_rev(script_rev() + 1L)
+        if (identical(outcome$status, "applied")) {
+          sync_notice(sprintf("Applied UpdateGgplotLabs AST patch to '%s'.", bid))
+        } else if (identical(outcome$status, "locked_review_note")) {
+          sync_notice(sprintf("Shielded '%s' (computed_locked): %s", bid, .gui_or(outcome$suggested_comment, "Refused silent overwrite.")))
+        } else {
+          sync_notice(sprintf("Reverse patch status for '%s': %s", bid, .gui_or(outcome$status, "unknown")))
+        }
+      }, error = function(e) .gui_notify_error(e, sync_notice))
     })
 
     output$sidecar_panel <- shiny::renderUI({

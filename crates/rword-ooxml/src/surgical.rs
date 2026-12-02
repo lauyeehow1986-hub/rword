@@ -9,6 +9,7 @@
 //! 5. Cross-platform metric-compatible font, cross-reference, alt-text & review preflight auditing.
 
 use chrono::Utc;
+use regex::Regex;
 use roxmltree::{Document as XmlDoc, Node};
 use rword_core::{
     BindingKind, Block, BoundImage, InlineContent, MediaFormat, Paragraph, PreflightIssue,
@@ -1308,9 +1309,121 @@ fn is_hidden_run(r_node: Node<'_, '_>) -> bool {
     })
 }
 
+fn escape_xml_text(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn builtin_pii_regexes() -> &'static [Regex] {
+    static BUILTINS: std::sync::OnceLock<Vec<Regex>> = std::sync::OnceLock::new();
+    BUILTINS.get_or_init(|| {
+        [
+            r"\b[STFGMstfgm]\d{7}[A-Za-z]\b",
+            r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+            r"\b\d{3}-\d{2}-\d{4}\b",
+            r"(?:(?:\b|\+65[\s-]?)[689]\d{3}[\s-]?\d{4}\b|\+\d{1,3}[\s-]?\(?\d{2,4}\)?[\s-]?\d{3,4}[\s-]?\d{3,4}\b)",
+        ]
+        .iter()
+        .map(|pat| Regex::new(pat).expect("valid built-in PII regex"))
+        .collect()
+    })
+}
+
+fn redact_text_with_regexes(
+    text: &str,
+    regexes: &[&Regex],
+    replacement: &str,
+) -> Option<(String, usize)> {
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    for re in regexes {
+        for m in re.find_iter(text) {
+            if m.start() < m.end() {
+                spans.push((m.start(), m.end()));
+            }
+        }
+    }
+    if spans.is_empty() {
+        return None;
+    }
+
+    spans.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)));
+    let mut merged: Vec<(usize, usize)> = Vec::with_capacity(spans.len());
+    for (start, end) in spans {
+        if let Some(last) = merged.last_mut()
+            && start < last.1
+        {
+            if end > last.1 {
+                last.1 = end;
+            }
+        } else {
+            merged.push((start, end));
+        }
+    }
+
+    let mut out = String::with_capacity(text.len());
+    let mut cursor = 0usize;
+    let count = merged.len();
+    for (start, end) in merged {
+        out.push_str(&text[cursor..start]);
+        out.push_str(replacement);
+        cursor = end;
+    }
+    out.push_str(&text[cursor..]);
+    Some((out, count))
+}
+
+fn redact_xml_text_nodes(
+    xml: &str,
+    regexes: &[&Regex],
+    replacement: &str,
+    report: &mut SanitizeReport,
+) -> OoxmlResult<String> {
+    if regexes.is_empty() {
+        return Ok(xml.to_string());
+    }
+    let parsed = XmlDoc::parse(xml).map_err(|e| OoxmlError::XmlParse(e.to_string()))?;
+    let mut edits: Vec<(std::ops::Range<usize>, String)> = Vec::new();
+
+    for node in parsed.descendants().filter(|n| is_w(n, "t")) {
+        if node.ancestors().any(|a| is_w(&a, "sdtPr")) {
+            continue;
+        }
+        let raw = &xml[node.range()];
+        let (Some(open_end), Some(close_start)) = (raw.find('>'), raw.rfind("</")) else {
+            continue;
+        };
+        if open_end + 1 > close_start {
+            continue;
+        }
+        let decoded = collect_element_text(node);
+        if let Some((redacted, count)) = redact_text_with_regexes(&decoded, regexes, replacement) {
+            let start = node.range().start + open_end + 1;
+            let end = node.range().start + close_start;
+            edits.push((start..end, escape_xml_text(&redacted)));
+            report.text_redactions += count;
+        }
+    }
+
+    if edits.is_empty() {
+        return Ok(xml.to_string());
+    }
+    let (cleaned, _) = apply_non_overlapping_edits(xml.to_string(), edits);
+    Ok(cleaned)
+}
+
 fn sanitize_xml_part(
     xml: &str,
     opts: SanitizeOptions,
+    regexes: &[&Regex],
+    replacement: &str,
     report: &mut SanitizeReport,
 ) -> OoxmlResult<String> {
     // Pass 1: strip deletions, format changes, hidden runs, and comment markers.
@@ -1374,6 +1487,11 @@ fn sanitize_xml_part(
         }
     }
 
+    // Pass 3: redact visible body-text PII inside <w:t> nodes when requested.
+    if !regexes.is_empty() {
+        cleaned = redact_xml_text_nodes(&cleaned, regexes, replacement, report)?;
+    }
+
     Ok(cleaned)
 }
 
@@ -1397,23 +1515,45 @@ fn strip_relationships_matching(
     Ok(cleaned)
 }
 
-/// Sanitize an `OOXML` package prior to external release using configurable `SanitizeOptions`:
+/// Sanitize an `OOXML` package prior to external release using configurable `SanitizeOptions`,
+/// optional custom `PII` regular expression, and custom replacement text:
 /// - Strips `<w:del>...</w:del>` deleted draft text
 /// - Accepts/unwraps `<w:ins ...>...</w:ins>` while preserving accepted content
 /// - Strips `<w:rPrChange>` and `<w:pPrChange>` formatting revision histories
 /// - Strips hidden `<w:r>` runs containing `<w:vanish/>` (unless `w:val="0"` or `"false"`)
-/// - Removes comment XML parts (`word/comments*.xml`) and comment `<Relationship>` entries
-/// - Removes `docProps/core.xml` and `docProps/app.xml` author/company PII
-pub fn sanitize_package_with_options(
+/// - Optionally redacts body-text `PII` (`NRIC`/`FIN`, email, phone, `SSN`, custom regex) inside `<w:t>` runs
+/// - Removes comment `XML` parts (`word/comments*.xml`) and comment `<Relationship>` entries
+/// - Removes `docProps/core.xml` and `docProps/app.xml` author/company `PII`
+pub fn sanitize_package_full(
     pkg: &mut OpcPackage,
     opts: SanitizeOptions,
+    custom_pii_pattern: Option<&str>,
+    replacement: &str,
 ) -> OoxmlResult<SanitizeReport> {
+    let custom_regex = custom_pii_pattern
+        .map(str::trim)
+        .filter(|pat| !pat.is_empty())
+        .map(|pat| {
+            Regex::new(pat)
+                .map_err(|e| OoxmlError::XmlParse(format!("Invalid PII regex '{pat}': {e}")))
+        })
+        .transpose()?;
+
+    let mut active_regexes: Vec<&Regex> = Vec::new();
+    if opts.redact_text_pii {
+        active_regexes.extend(builtin_pii_regexes().iter());
+    }
+    if let Some(ref custom) = custom_regex {
+        active_regexes.push(custom);
+    }
+
     let doc_xml = pkg
         .get_utf8("word/document.xml")
         .ok_or_else(|| OoxmlError::MissingPart("word/document.xml".to_string()))?;
 
     let mut report = SanitizeReport::default();
-    let cleaned_doc = sanitize_xml_part(&doc_xml, opts, &mut report)?;
+    let cleaned_doc =
+        sanitize_xml_part(&doc_xml, opts, &active_regexes, replacement, &mut report)?;
     pkg.set_utf8("word/document.xml", cleaned_doc);
 
     let extra_parts: Vec<String> = pkg
@@ -1424,7 +1564,8 @@ pub fn sanitize_package_with_options(
         .collect();
     for part in extra_parts {
         if let Some(xml) = pkg.get_utf8(&part) {
-            let cleaned = sanitize_xml_part(&xml, opts, &mut report)?;
+            let cleaned =
+                sanitize_xml_part(&xml, opts, &active_regexes, replacement, &mut report)?;
             pkg.set_utf8(part, cleaned);
         }
     }
@@ -1477,9 +1618,18 @@ pub fn sanitize_package_with_options(
         + report.insertions_accepted
         + report.format_changes_stripped
         + report.hidden_runs_removed
-        + report.parts_removed;
+        + report.parts_removed
+        + report.text_redactions;
 
     Ok(report)
+}
+
+/// Sanitize an `OOXML` package prior to external release using configurable `SanitizeOptions`.
+pub fn sanitize_package_with_options(
+    pkg: &mut OpcPackage,
+    opts: SanitizeOptions,
+) -> OoxmlResult<SanitizeReport> {
+    sanitize_package_full(pkg, opts, None, "[REDACTED]")
 }
 
 /// Sanitize an `OOXML` package prior to external release with default options, returning total
@@ -2140,5 +2290,38 @@ mod tests {
                 .iter()
                 .any(|i| i.category == "accessibility_alt_text")
         );
+    }
+
+    #[test]
+    fn sanitize_redacts_body_text_pii_without_clobbering_stats() {
+        let body = concat!(
+            r"<w:p><w:r><w:t>Subject S1234567A and T9876543Z, email patient@hospital.sg, </w:t></w:r>",
+            r"<w:r><w:t>tel +65 9123 4567, SSN 123-45-6789, ID PAT-998811.</w:t></w:r></w:p>",
+            r"<w:p><w:r><w:t>HR = 0.68 (95% CI: 0.54-0.84, p = 0.0004) cutoff 2026-12-02.</w:t></w:r></w:p>"
+        );
+        let mut pkg = make_minimal_pkg(body);
+        let opts = SanitizeOptions {
+            redact_text_pii: true,
+            ..SanitizeOptions::default()
+        };
+        let report =
+            sanitize_package_full(&mut pkg, opts, Some(r"PAT-\d{6}"), "[REDACTED]").expect("redact");
+        assert_eq!(report.text_redactions, 6);
+        assert!(report.total_removed >= 6);
+
+        let doc = pkg.get_utf8("word/document.xml").expect("doc");
+        assert!(!doc.contains("S1234567A"));
+        assert!(!doc.contains("T9876543Z"));
+        assert!(!doc.contains("patient@hospital.sg"));
+        assert!(!doc.contains("9123 4567"));
+        assert!(!doc.contains("123-45-6789"));
+        assert!(!doc.contains("PAT-998811"));
+        assert!(doc.contains("[REDACTED]"));
+        assert!(doc.contains("HR = 0.68 (95% CI: 0.54-0.84, p = 0.0004) cutoff 2026-12-02."));
+
+        // Invalid custom regex must error cleanly
+        let err = sanitize_package_full(&mut pkg, opts, Some("[unclosed"), "[REDACTED]")
+            .expect_err("invalid regex should error");
+        assert!(err.to_string().contains("Invalid PII regex"));
     }
 }

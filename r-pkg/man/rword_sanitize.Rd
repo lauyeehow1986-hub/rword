@@ -13,7 +13,10 @@ rword_sanitize(
   strip_comments = TRUE,
   strip_core_props = TRUE,
   strip_hidden_text = TRUE,
-  detailed = FALSE
+  detailed = FALSE,
+  redact_text_pii = FALSE,
+  pii_pattern = "",
+  pii_replacement = "[REDACTED]"
 )
 }
 \arguments{
@@ -35,6 +38,16 @@ rword_sanitize(
 
 \item{detailed}{Logical; if \code{TRUE}, returns the full \code{SanitizeReport} list; if
 \code{FALSE} (default), returns the integer \code{total_removed} count.}
+
+\item{redact_text_pii}{Logical; if \code{TRUE}, redacts common visible body-text PII
+(Singapore NRIC/FIN, email addresses, phone numbers, and US SSN) inside
+document text runs (default \code{FALSE}).}
+
+\item{pii_pattern}{Optional scalar regular expression string for custom body-text
+PII redaction (default \code{""}, disabled).}
+
+\item{pii_replacement}{Replacement string inserted for matched PII spans
+(default \code{"[REDACTED]"}).}
 }
 \value{
 Integer \code{total_removed} count (when \code{detailed = FALSE}) or named

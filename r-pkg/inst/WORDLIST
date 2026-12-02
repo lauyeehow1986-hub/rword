@@ -35,6 +35,7 @@ Loopback
 loopback
 losslessly
 natively
+NRIC
 OOXML
 ooxmlsdk
 OPC
@@ -58,6 +59,7 @@ sdt
 SHA
 SourceMap
 spanners
+SSN
 svglite
 syncable
 tibble

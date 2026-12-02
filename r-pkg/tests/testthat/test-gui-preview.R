@@ -143,3 +143,67 @@ test_that("rword_gui() constructs a standalone shiny.appobj without WordCraft", 
   app_starter <- rword_gui(path = NULL, launch.browser = FALSE)
   expect_s3_class(app_starter, "shiny.appobj")
 })
+
+test_that("rword_sanitize() redacts body-text PII and preserves statistical prose", {
+  tmp_in <- tempfile(fileext = ".docx")
+  tmp_out <- tempfile(fileext = ".docx")
+  on.exit(unlink(c(tmp_in, tmp_out), force = TRUE), add = TRUE)
+
+  rword_new() |>
+    rword_add_paragraph("Patient S1234567A, email patient@hospital.sg, tel +65 9123 4567.") |>
+    rword_add_paragraph("HR = 0.68 (95% CI: 0.54-0.84, p = 0.0004)") |>
+    rword_save(tmp_in)
+
+  rep <- rword_sanitize(tmp_in, tmp_out, redact_text_pii = TRUE, detailed = TRUE)
+  expect_true(isTRUE(rep$text_redactions >= 3L))
+  expect_true(file.exists(tmp_out))
+
+  html_out <- rword_render_html(tmp_out, FALSE)
+  expect_false(grepl("S1234567A", html_out, fixed = TRUE))
+  expect_false(grepl("patient@hospital.sg", html_out, fixed = TRUE))
+  expect_false(grepl("9123 4567", html_out, fixed = TRUE))
+  expect_match(html_out, "[REDACTED]", fixed = TRUE)
+  expect_match(html_out, "HR = 0.68 (95% CI: 0.54-0.84, p = 0.0004)", fixed = TRUE)
+})
+
+test_that("paragraph update/delete FFI and GUI tryCatch protect Studio from crashes", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("htmltools")
+
+  tmp_docx <- tempfile(fileext = ".docx")
+  tmp_script <- tempfile(fileext = ".R")
+  on.exit(unlink(c(tmp_docx, tmp_script), force = TRUE), add = TRUE)
+
+  rword_new() |>
+    rword_add_heading("Keep Heading", level = 1L) |>
+    rword_add_paragraph("Draft paragraph 1") |>
+    rword_save(tmp_docx)
+
+  expect_true(rword:::rword_update_paragraph_docx(tmp_docx, 1L, "Edited paragraph 1", TRUE, FALSE))
+  snap_after_edit <- jsonlite::fromJSON(rword:::rword_gui_snapshot_json(tmp_docx), simplifyVector = FALSE)
+  expect_equal(snap_after_edit$paragraphs[[2L]]$text, "Edited paragraph 1")
+  expect_true(isTRUE(snap_after_edit$paragraphs[[2L]]$bold))
+
+  expect_true(rword:::rword_delete_paragraph_docx(tmp_docx, 1L))
+  snap_after_del <- jsonlite::fromJSON(rword:::rword_gui_snapshot_json(tmp_docx), simplifyVector = FALSE)
+  expect_equal(length(snap_after_del$paragraphs), 1L)
+
+  writeLines(c(
+    "doc <- rword_new() |>",
+    '  rword_add_plot("fig_km", NULL, alias = "KM")'
+  ), tmp_script)
+  app_null_plot <- rword_gui(path = tmp_docx, script_path = tmp_script, launch.browser = FALSE)
+  suppressPackageStartupMessages(suppressWarnings(require("shiny", quietly = TRUE)))
+  shiny::testServer(app_null_plot, {
+    expect_no_error({
+      session$setInputs(
+        ast_binding_id = "fig_km",
+        ast_lab_title = "New Title",
+        apply_labs_btn = 1L
+      )
+    })
+    cs_html <- as.character(output$codesync_panel$html)
+    expect_match(cs_html, "Error:", fixed = TRUE)
+    expect_match(cs_html, "NULL", fixed = TRUE)
+  })
+})

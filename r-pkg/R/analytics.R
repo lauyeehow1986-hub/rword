@@ -256,6 +256,13 @@ rword_verify_seal <- function(path) {
 #' @param strip_hidden_text Logical; strip hidden `<w:vanish/>` runs (default `TRUE`).
 #' @param detailed Logical; if `TRUE`, returns the full `SanitizeReport` list; if
 #'   `FALSE` (default), returns the integer `total_removed` count.
+#' @param redact_text_pii Logical; if `TRUE`, redacts common visible body-text PII
+#'   (Singapore NRIC/FIN, email addresses, phone numbers, and US SSN) inside
+#'   document text runs (default `FALSE`).
+#' @param pii_pattern Optional scalar regular expression string for custom body-text
+#'   PII redaction (default `""`, disabled).
+#' @param pii_replacement Replacement string inserted for matched PII spans
+#'   (default `"[REDACTED]"`).
 #' @return Integer `total_removed` count (when `detailed = FALSE`) or named
 #'   `SanitizeReport` list (when `detailed = TRUE`).
 #' @export
@@ -268,7 +275,10 @@ rword_sanitize <- function(
   strip_comments = TRUE,
   strip_core_props = TRUE,
   strip_hidden_text = TRUE,
-  detailed = FALSE
+  detailed = FALSE,
+  redact_text_pii = FALSE,
+  pii_pattern = "",
+  pii_replacement = "[REDACTED]"
 ) {
   if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
     stop("`path` must point to an existing `.docx` file.", call. = FALSE)
@@ -276,7 +286,7 @@ rword_sanitize <- function(
   if (!is.character(output_path) || length(output_path) != 1L || is.na(output_path) || !nzchar(output_path)) {
     stop("`output_path` must be a non-empty scalar character file path.", call. = FALSE)
   }
-  raw <- rword_sanitize_docx_options(
+  raw <- rword_sanitize_docx_full(
     normalizePath(path, winslash = "/", mustWork = TRUE),
     output_path,
     isTRUE(strip_deletions),
@@ -284,7 +294,10 @@ rword_sanitize <- function(
     isTRUE(strip_format_changes),
     isTRUE(strip_comments),
     isTRUE(strip_core_props),
-    isTRUE(strip_hidden_text)
+    isTRUE(strip_hidden_text),
+    isTRUE(redact_text_pii),
+    .scalar_chr(pii_pattern, na_string = ""),
+    .scalar_chr(pii_replacement, na_string = "[REDACTED]")
   )
   report <- jsonlite::fromJSON(raw, simplifyVector = TRUE)
   if (isTRUE(detailed)) {

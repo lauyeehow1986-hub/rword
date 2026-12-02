@@ -692,6 +692,7 @@ fn rword_sanitize_docx_options(
         strip_comments,
         strip_core_props,
         strip_hidden_text,
+        redact_text_pii: false,
     };
     let mut pkg = rword_ooxml::read_package(path)
         .map_err(|e| Error::Other(format!("Failed to read '{path}': {e}")))?;
@@ -700,6 +701,94 @@ fn rword_sanitize_docx_options(
     rword_ooxml::write_package(&pkg, output_path)
         .map_err(|e| Error::Other(format!("Failed to write '{output_path}': {e}")))?;
     serde_json::to_string(&report).map_err(|e| Error::Other(e.to_string()))
+}
+
+/// Sanitize a `.docx` file including optional body-text PII redaction and custom regex.
+#[allow(clippy::too_many_arguments)]
+#[extendr]
+fn rword_sanitize_docx_full(
+    path: &str,
+    output_path: &str,
+    strip_deletions: bool,
+    accept_insertions: bool,
+    strip_format_changes: bool,
+    strip_comments: bool,
+    strip_core_props: bool,
+    strip_hidden_text: bool,
+    redact_text_pii: bool,
+    pii_pattern: &str,
+    pii_replacement: &str,
+) -> Result<String> {
+    let opts = SanitizeOptions {
+        strip_deletions,
+        accept_insertions,
+        strip_format_changes,
+        strip_comments,
+        strip_core_props,
+        strip_hidden_text,
+        redact_text_pii,
+    };
+    let custom_pattern = if pii_pattern.trim().is_empty() {
+        None
+    } else {
+        Some(pii_pattern)
+    };
+    let mut pkg = rword_ooxml::read_package(path)
+        .map_err(|e| Error::Other(format!("Failed to read '{path}': {e}")))?;
+    let report = rword_ooxml::sanitize_package_full(&mut pkg, opts, custom_pattern, pii_replacement)
+        .map_err(|e| Error::Other(e.to_string()))?;
+    rword_ooxml::write_package(&pkg, output_path)
+        .map_err(|e| Error::Other(format!("Failed to write '{output_path}': {e}")))?;
+    serde_json::to_string(&report).map_err(|e| Error::Other(e.to_string()))
+}
+
+/// Update an existing top-level paragraph block's text and basic run styling in-place.
+#[extendr]
+fn rword_update_paragraph_docx(
+    path: &str,
+    block_index: i32,
+    new_text: &str,
+    bold: bool,
+    italic: bool,
+) -> Result<bool> {
+    let idx = usize::try_from(block_index)
+        .map_err(|_| Error::Other(format!("block_index must be non-negative, got {block_index}")))?;
+    let (mut doc, pkg) = rword_ooxml::read_docx(Path::new(path))
+        .map_err(|e| Error::Other(format!("Failed to read '{path}': {e}")))?;
+    let Some(Block::Paragraph(p)) = doc.blocks.get_mut(idx) else {
+        return Err(Error::Other(format!(
+            "Block index {idx} is not an editable paragraph."
+        )));
+    };
+    p.runs = vec![Run {
+        props: RunProperties {
+            bold,
+            italic,
+            ..RunProperties::default()
+        },
+        content: InlineContent::Text(new_text.to_string()),
+    }];
+    rword_ooxml::write_docx(&doc, Some(&pkg), Path::new(path))
+        .map_err(|e| Error::Other(format!("Failed to write '{path}': {e}")))?;
+    Ok(true)
+}
+
+/// Remove a top-level paragraph block at `block_index` from an existing `.docx` file.
+#[extendr]
+fn rword_delete_paragraph_docx(path: &str, block_index: i32) -> Result<bool> {
+    let idx = usize::try_from(block_index)
+        .map_err(|_| Error::Other(format!("block_index must be non-negative, got {block_index}")))?;
+    let (mut doc, pkg) = rword_ooxml::read_docx(Path::new(path))
+        .map_err(|e| Error::Other(format!("Failed to read '{path}': {e}")))?;
+    if !matches!(doc.blocks.get(idx), Some(Block::Paragraph(_))) {
+        return Err(Error::Other(format!(
+            "Block index {idx} is not a deletable paragraph."
+        )));
+    }
+    doc.blocks.remove(idx);
+    rword_ooxml::write_docx(&doc, Some(&pkg), Path::new(path))
+        .map_err(|e| Error::Other(format!("Failed to write '{path}': {e}")))?;
+    Ok(true)
 }
 
 /// Export a `.docx` document to PDF via headless `wordcraft-cli`.
@@ -880,6 +969,9 @@ extendr_module! {
     fn rword_verify_seal_docx;
     fn rword_sanitize_docx;
     fn rword_sanitize_docx_options;
+    fn rword_sanitize_docx_full;
+    fn rword_update_paragraph_docx;
+    fn rword_delete_paragraph_docx;
     fn rword_preflight_json;
     fn rword_render_html;
     fn rword_gui_snapshot_json;

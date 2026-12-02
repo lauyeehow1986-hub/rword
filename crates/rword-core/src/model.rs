@@ -320,6 +320,8 @@ pub struct SanitizeOptions {
     pub strip_comments: bool,
     pub strip_core_props: bool,
     pub strip_hidden_text: bool,
+    #[serde(default)]
+    pub redact_text_pii: bool,
 }
 
 impl Default for SanitizeOptions {
@@ -331,6 +333,7 @@ impl Default for SanitizeOptions {
             strip_comments: true,
             strip_core_props: true,
             strip_hidden_text: true,
+            redact_text_pii: false,
         }
     }
 }
@@ -342,6 +345,8 @@ pub struct SanitizeReport {
     pub format_changes_stripped: usize,
     pub hidden_runs_removed: usize,
     pub parts_removed: usize,
+    #[serde(default)]
+    pub text_redactions: usize,
     pub total_removed: usize,
 }
 

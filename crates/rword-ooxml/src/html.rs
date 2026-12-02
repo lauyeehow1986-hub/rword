@@ -29,6 +29,15 @@ struct BindingSummary {
     text: String,
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct ParagraphSummary {
+    block_index: usize,
+    text: String,
+    heading_level: Option<u8>,
+    bold: bool,
+    italic: bool,
+}
+
 #[derive(Debug, Clone)]
 enum SealState {
     Unsealed,
@@ -69,6 +78,7 @@ struct GuiSnapshot<'a> {
     document_html: &'a str,
     stats: GuiStats,
     bindings: &'a [BindingSummary],
+    paragraphs: &'a [ParagraphSummary],
     redlines: RedlinesSummary<'a>,
     preflight: &'a PreflightReport,
     seal: SealPayload<'a>,
@@ -304,6 +314,37 @@ fn collect_blocks_plain_text(blocks: &[Block], out: &mut String) {
             Block::Sdt(s) => collect_blocks_plain_text(&s.content, out),
         }
     }
+}
+
+fn heading_level_for_style(style_id: Option<&str>) -> Option<u8> {
+    let style = style_id?;
+    let compact: String = style
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '_' && *c != '-')
+        .collect::<String>()
+        .to_ascii_lowercase();
+    compact
+        .strip_prefix("heading")
+        .and_then(|rest| rest.parse::<u8>().ok())
+        .filter(|lvl| (1..=9).contains(lvl))
+}
+
+fn collect_paragraph_summaries(blocks: &[Block]) -> Vec<ParagraphSummary> {
+    let mut out = Vec::new();
+    for (block_index, block) in blocks.iter().enumerate() {
+        if let Block::Paragraph(p) = block {
+            let bold = !p.runs.is_empty() && p.runs.iter().all(|r| r.props.bold);
+            let italic = !p.runs.is_empty() && p.runs.iter().all(|r| r.props.italic);
+            out.push(ParagraphSummary {
+                block_index,
+                text: p.plain_text(),
+                heading_level: heading_level_for_style(p.props.style_id.as_deref()),
+                bold,
+                italic,
+            });
+        }
+    }
+    out
 }
 
 fn collect_binding_summaries(blocks: &[Block], out: &mut Vec<BindingSummary>) {
@@ -1056,6 +1097,7 @@ pub fn docx_gui_snapshot_json(path: &Path) -> OoxmlResult<String> {
 
     let mut bindings = Vec::new();
     collect_binding_summaries(&doc.blocks, &mut bindings);
+    let paragraphs = collect_paragraph_summaries(&doc.blocks);
 
     let redline_events = extract_redlines(&pkg)?;
     let (insertions, deletions, comments, format_changes) = count_redlines(&redline_events);
@@ -1110,6 +1152,7 @@ pub fn docx_gui_snapshot_json(path: &Path) -> OoxmlResult<String> {
             media: media_count,
         },
         bindings: &bindings,
+        paragraphs: &paragraphs,
         redlines: RedlinesSummary {
             total: redline_events.len(),
             insertions,
@@ -1325,5 +1368,7 @@ mod tests {
         assert_eq!(sealed_val["seal"]["intact"], true);
         assert_eq!(sealed_val["seal"]["seal"]["r_version"], "R 4.5.0");
         assert!(sealed_val["preflight"]["ok"].is_boolean());
+        assert_eq!(sealed_val["paragraphs"][0]["block_index"], 0);
+        assert_eq!(sealed_val["paragraphs"][0]["text"], "Protocol draft.");
     }
 }
