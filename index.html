@@ -130,6 +130,68 @@
 <img src="reference/figures/04-live-wordcraft-gui.png" alt="Bidirectional tree-sitter-r AST sync and updated DOCX render"><div class="figcaption">Bidirectional tree-sitter-r AST sync and updated DOCX render</div>
 </div>
 </div>
+<div class="section level3">
+<h3 id="id_5-pure-r-rword-studio-gui-rword_gui-vs-optional-wordcraft-sidecar-rword_open">5. Pure-R <code>rword Studio</code> GUI (<code>rword_gui()</code>) vs. Optional WordCraft Sidecar (<code>rword_open()</code>)<a class="anchor" aria-label="anchor" href="#id_5-pure-r-rword-studio-gui-rword_gui-vs-optional-wordcraft-sidecar-rword_open"></a>
+</h3>
+<p><code>rword</code> runs <strong>100% dependency-free</strong> (no Rust, no WordCraft, no Microsoft Word) with its built-in Shiny <strong>rword Studio</strong> GUI (<code><a href="reference/rword_gui.html">rword_gui()</a></code>) and standalone HTML5 preview (<code><a href="reference/rword_preview.html">rword_preview()</a></code>), while seamlessly unlocking GPU desktop editing and PDF export when optional <code>WordCraft</code> is installed (<code><a href="reference/rword_install_gui.html">rword_install_gui()</a></code>):</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr>
+<th>Feature</th>
+<th>Pure-R <code>rword Studio</code> (<code><a href="reference/rword_gui.html">rword_gui()</a></code>)</th>
+<th>Optional WordCraft Sidecar (<code><a href="reference/rword_open.html">rword_open()</a></code>)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>External Binary Needed</td>
+<td>
+<strong>None</strong> (100% self-contained R + embedded Rust engine)</td>
+<td>Optional <code>wordcraft</code> + <code>wordcraft-cli</code> desktop binary</td>
+</tr>
+<tr>
+<td>Surface</td>
+<td>RStudio Viewer pane, modal dialog, or web browser</td>
+<td>Native GPU-accelerated (<code>wgpu</code>) desktop window</td>
+</tr>
+<tr>
+<td>Live <code>&lt;w:sdt&gt;</code> Editing</td>
+<td>Interactive stat inputs, Chart Image Manager (upload/replace/remove), <code>Refresh Bindings</code>
+</td>
+<td>Direct WYSIWYG canvas + loopback JSON control channel</td>
+</tr>
+<tr>
+<td>Authoring &amp; Redaction</td>
+<td>Append/Edit/Delete paragraphs, headings, bound stats, charts, body-text PII redaction</td>
+<td>Full WYSIWYG word processor + Track Changes authoring</td>
+</tr>
+<tr>
+<td>Code Sync &amp; GxP Seal</td>
+<td>
+<code>tree-sitter-r</code> AST patch + <code>Run Script &amp; Refresh Preview</code>, SHA-256 Seal, Preflight</td>
+<td>Automatic two-way <code><a href="reference/rword_watch.html">rword_watch()</a></code> + <code>SyncEpochGuard</code>
+</td>
+</tr>
+<tr>
+<td>PDF Export</td>
+<td>HTML5 print-to-PDF via browser</td>
+<td>Native typographic PDF via <code><a href="reference/rword_export_pdf.html">rword_export_pdf()</a></code>
+</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Pure-R <code>rword Studio</code> GUI (<code><a href="reference/rword_gui.html">rword_gui()</a></code>, zero external binaries):</strong></p>
+<div class="float">
+<img src="reference/figures/05-pure-r-studio-gui.png" alt="Pure-R rword Studio GUI showing live HTML5 preview, SDT bindings, GxP seal, and Chart Image Manager"><div class="figcaption">Pure-R rword Studio GUI showing live HTML5 preview, SDT bindings, GxP seal, and Chart Image Manager</div>
+</div>
+<p><strong>Optional WordCraft GPU Sidecar + <code>wordcraft-cli</code> Render (<code><a href="reference/rword_open.html">rword_open()</a></code>):</strong></p>
+<div class="float">
+<img src="reference/figures/04-live-wordcraft-gui.png" alt="Optional WordCraft GPU sidecar and wordcraft-cli PDF render"><div class="figcaption">Optional WordCraft GPU sidecar and wordcraft-cli PDF render</div>
+</div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="quick-start">Quick Start<a class="anchor" aria-label="anchor" href="#quick-start"></a>

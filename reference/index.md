@@ -84,7 +84,7 @@ Controls.
   :
 
   Surgically refresh a bound `<w:sdt>` plot control with an updated
-  image file
+  image or plot object
 
 - [`print(`*`<rword_table_spec>`*`)`](https://lauyeehow1986-hub.github.io/rword/reference/print.rword_table_spec.md)
   :

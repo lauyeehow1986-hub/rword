@@ -17,7 +17,10 @@ rword_sanitize(
   strip_comments = TRUE,
   strip_core_props = TRUE,
   strip_hidden_text = TRUE,
-  detailed = FALSE
+  detailed = FALSE,
+  redact_text_pii = FALSE,
+  pii_pattern = "",
+  pii_replacement = "[REDACTED]"
 )
 ```
 
@@ -62,6 +65,22 @@ rword_sanitize(
 
   Logical; if `TRUE`, returns the full `SanitizeReport` list; if `FALSE`
   (default), returns the integer `total_removed` count.
+
+- redact_text_pii:
+
+  Logical; if `TRUE`, redacts common visible body-text PII (Singapore
+  NRIC/FIN, email addresses, phone numbers, and US SSN) inside document
+  text runs (default `FALSE`).
+
+- pii_pattern:
+
+  Optional scalar regular expression string for custom body-text PII
+  redaction (default `""`, disabled).
+
+- pii_replacement:
+
+  Replacement string inserted for matched PII spans (default
+  `"[REDACTED]"`).
 
 ## Value
 

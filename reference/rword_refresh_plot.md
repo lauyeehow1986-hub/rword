@@ -1,8 +1,9 @@
-# Surgically refresh a bound `<w:sdt>` plot control with an updated image file
+# Surgically refresh a bound `<w:sdt>` plot control with an updated image or plot object
 
-Embeds `image_path` (`.png`, `.jpg`/`.jpeg`, or `.svg`) into
-`word/media/` and replaces ONLY the matching `<w:sdt>` Content Control
-with `DrawingML` XML.
+Embeds `image_path` (an existing `.png`, `.jpg`/`.jpeg`, or `.svg` file,
+or a `ggplot` / plotting closure / printable plot object rendered
+automatically) into `word/media/` and replaces ONLY the matching
+`<w:sdt>` Content Control with `DrawingML` XML.
 
 ## Usage
 
@@ -15,7 +16,9 @@ rword_refresh_plot(
   height_in = 4,
   alias = binding_id,
   alt_text = alias,
-  output_path = path
+  output_path = path,
+  dpi = 300,
+  format = c("png", "svg")
 )
 ```
 
@@ -31,7 +34,9 @@ rword_refresh_plot(
 
 - image_path:
 
-  Path to the updated image file (`.png`, `.jpg`, `.jpeg`, or `.svg`).
+  Path to the updated image file (`.png`, `.jpg`, `.jpeg`, or `.svg`),
+  or a `ggplot` object, zero-argument plotting function, or printable
+  plot object.
 
 - width_in:
 
@@ -53,6 +58,14 @@ rword_refresh_plot(
 - output_path:
 
   Destination `.docx` path (defaults to updating `path` in-place).
+
+- dpi:
+
+  Resolution in DPI when `image_path` is a plot object (default `300`).
+
+- format:
+
+  Output format when `image_path` is a plot object (`"png"` or `"svg"`).
 
 ## Value
 
