@@ -56,3 +56,24 @@ rword_close(session)
 
 ### Bidirectional `tree-sitter-r` AST Sync & Live WordCraft Bridge
 ![Bidirectional tree-sitter-r AST sync and updated DOCX render](r-pkg/man/figures/04-live-wordcraft-gui.png)
+
+### 5. Pure-R `rword Studio` GUI (`rword_gui()`) vs. Optional WordCraft Sidecar (`rword_open()`)
+
+`rword` runs **100% dependency-free** (no Rust, no WordCraft, no Microsoft Word) with its built-in Shiny **rword Studio** GUI (`rword_gui()`) and standalone HTML5 preview (`rword_preview()`), while seamlessly unlocking GPU desktop editing and PDF export when optional `WordCraft` is installed (`rword_install_gui()`):
+
+| Feature | Pure-R `rword Studio` (`rword_gui()`) | Optional WordCraft Sidecar (`rword_open()`) |
+|---|---|---|
+| External Binary Needed | **None** (100% self-contained R + embedded Rust engine) | Optional `wordcraft` + `wordcraft-cli` desktop binary |
+| Surface | RStudio Viewer pane, modal dialog, or web browser | Native GPU-accelerated (`wgpu`) desktop window |
+| Live `<w:sdt>` Editing | Interactive stat inputs, Chart Image Manager (upload/replace/remove), `Refresh Bindings` | Direct WYSIWYG canvas + loopback JSON control channel |
+| Authoring & Redaction | Append/Edit/Delete paragraphs, headings, bound stats, charts, body-text PII redaction | Full WYSIWYG word processor + Track Changes authoring |
+| Code Sync & GxP Seal | `tree-sitter-r` AST patch + `Run Script & Refresh Preview`, SHA-256 Seal, Preflight | Automatic two-way `rword_watch()` + `SyncEpochGuard` |
+| PDF Export | HTML5 print-to-PDF via browser | Native typographic PDF via `rword_export_pdf()` |
+
+**Pure-R `rword Studio` GUI (`rword_gui()`, zero external binaries):**
+
+![Pure-R rword Studio GUI showing live HTML5 preview, SDT bindings, GxP seal, and Chart Image Manager](r-pkg/man/figures/05-pure-r-studio-gui.png)
+
+**Optional WordCraft GPU Sidecar + `wordcraft-cli` Render (`rword_open()`):**
+
+![Optional WordCraft GPU sidecar and wordcraft-cli PDF render](r-pkg/man/figures/04-live-wordcraft-gui.png)
