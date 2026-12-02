@@ -225,21 +225,49 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
 
 .build_gui_ui <- function(initial_docx, initial_script) {
   has_script <- !is.null(initial_script) && nzchar(initial_script)
-  htmltools::tagList(
+  shiny::fluidPage(
+    title = "rword Studio",
     htmltools::tags$head(
       htmltools::tags$meta(charset = "utf-8"),
       htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
-      htmltools::tags$title("rword Studio"),
       htmltools::tags$style(htmltools::HTML(paste0(
         "body{margin:0;background:#f8fafc;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}",
+        ".container-fluid{padding:0;}",
         ".rword-studio-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;",
         "padding:12px 18px;background:#0f172a;color:#f8fafc;border-bottom:1px solid #1e293b;}",
         ".rword-studio-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:16px;padding:16px;align-items:start;}",
         "@media (max-width:960px){.rword-studio-layout{grid-template-columns:1fr;}}",
         ".rword-panel{background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 3px rgba(15,23,42,0.06);padding:14px;}",
         ".rword-pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}",
-        ".rword-canvas{border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;padding:12px;max-height:78vh;overflow:auto;}",
+        ".rword-canvas{border:1px solid #e2e8f0;border-radius:8px;background:#f1f5f9;padding:14px;max-height:78vh;overflow:auto;}",
+        ".rword-canvas .rword-page{background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;box-shadow:0 2px 10px rgba(15,23,42,0.06);padding:24px 28px;color:#0f172a;line-height:1.55;}",
+        ".rword-canvas .rword-page h1,.rword-canvas .rword-page h2,.rword-canvas .rword-page h3,.rword-canvas .rword-page h4,.rword-canvas .rword-page h5,.rword-canvas .rword-page h6{margin:1.05em 0 0.45em;line-height:1.25;color:#0f172a;font-weight:700;}",
+        ".rword-canvas .rword-page h1{font-size:1.65rem;border-bottom:1px solid #e2e8f0;padding-bottom:6px;margin-top:0;}",
+        ".rword-canvas .rword-page h2{font-size:1.32rem;}",
+        ".rword-canvas .rword-page h3{font-size:1.12rem;}",
+        ".rword-canvas .rword-page p{margin:0 0 0.7em;}",
+        ".rword-canvas .rword-page-break{border:0;border-top:2px dashed #cbd5e1;margin:20px 0;}",
+        ".rword-canvas .rword-table-wrap{overflow-x:auto;margin:12px 0;}",
+        ".rword-canvas .rword-table{width:100%;border-collapse:collapse;font-size:0.92rem;background:#ffffff;}",
+        ".rword-canvas .rword-table th,.rword-canvas .rword-table td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left;vertical-align:top;}",
+        ".rword-canvas .rword-table thead th{background:#f8fafc;font-weight:600;color:#1e293b;}",
+        ".rword-canvas .rword-table th p,.rword-canvas .rword-table td p{margin:0;}",
+        ".rword-canvas .rword-image{max-width:100%;height:auto;display:block;margin:8px auto;border-radius:3px;}",
+        ".rword-canvas .rword-missing-media{display:inline-block;padding:2px 8px;border:1px dashed #dc2626;color:#b91c1c;font-size:0.85rem;border-radius:4px;}",
+        ".rword-canvas .rword-sdt{border:1px solid #bfdbfe;background:#f8fbff;border-left:4px solid #2563eb;border-radius:4px;padding:8px 12px;margin:10px 0;}",
+        ".rword-canvas .rword-sdt-table{border-color:#bbf7d0;background:#f7fef9;border-left-color:#16a34a;}",
+        ".rword-canvas .rword-sdt-plot{border-color:#ddd6fe;background:#faf8ff;border-left-color:#7c3aed;}",
+        ".rword-canvas .rword-sdt-badge{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px;font-size:0.78rem;}",
+        ".rword-canvas .rword-sdt-kind{background:#dbeafe;color:#1e40af;padding:1px 7px;border-radius:999px;font-weight:600;}",
+        ".rword-canvas .rword-sdt-table .rword-sdt-kind{background:#dcfce7;color:#166534;}",
+        ".rword-canvas .rword-sdt-plot .rword-sdt-kind{background:#ede9fe;color:#5b21b6;}",
+        ".rword-canvas .rword-sdt-id{background:rgba(15,23,42,0.06);padding:1px 6px;border-radius:4px;font-size:0.78rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;}",
+        ".rword-canvas .rword-sdt-alias{color:#64748b;}",
+        ".rword-canvas ins,.rword-canvas .rword-ins{background:#dcfce7;color:#166534;text-decoration:underline;padding:0 2px;border-radius:2px;}",
+        ".rword-canvas del,.rword-canvas .rword-del{background:#fee2e2;color:#b91c1c;text-decoration:line-through;padding:0 2px;border-radius:2px;}",
         ".rword-card{border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin-bottom:10px;background:#f8fafc;}",
+        ".rword-readonly-box{background:#ffffff;border:1px dashed #cbd5e1;border-radius:6px;padding:7px 10px;font-size:12px;color:#334155;word-break:break-word;}",
+        ".rword-readonly-note{margin:6px 0 0;font-size:11px;color:#64748b;}",
         ".rword-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#e2e8f0;color:#1e293b;}",
         ".rword-badge-locked{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}"
       )))
@@ -254,8 +282,11 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
         )
       ),
       htmltools::tags$div(
-        style = "font-size:12px;color:#cbd5e1;",
-        if (has_script) paste("Linked script:", basename(initial_script)) else "Standalone OOXML Mode"
+        style = "display:flex;align-items:center;gap:12px;font-size:12px;color:#cbd5e1;",
+        htmltools::tags$span(
+          if (has_script) paste("Linked script:", basename(initial_script)) else "Standalone OOXML Mode"
+        ),
+        shiny::downloadButton("download_docx", "Download .docx", class = "btn-sm btn-default")
       )
     ),
     htmltools::tags$div(
@@ -287,14 +318,14 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
               htmltools::tags$div(
                 class = "rword-card",
                 htmltools::tags$strong("Append Heading"),
-                shiny::textInput("heading_text", "Heading text", placeholder = "Section title"),
-                shiny::numericInput("heading_level", "Level (1-9)", value = 2L, min = 1L, max = 9L, step = 1L),
+                shiny::textInput("heading_text", "Heading text", placeholder = "Section title", width = "100%"),
+                shiny::numericInput("heading_level", "Level (1-9)", value = 2L, min = 1L, max = 9L, step = 1L, width = "100%"),
                 shiny::actionButton("add_heading_btn", "Append Heading")
               ),
               htmltools::tags$div(
                 class = "rword-card",
                 htmltools::tags$strong("Append Paragraph"),
-                shiny::textAreaInput("para_text", "Paragraph text", rows = 3L, placeholder = "Narrative prose..."),
+                shiny::textAreaInput("para_text", "Paragraph text", rows = 3L, placeholder = "Narrative prose...", width = "100%"),
                 htmltools::tags$div(
                   style = "display:flex;gap:14px;",
                   shiny::checkboxInput("para_bold", "Bold", value = FALSE),
@@ -305,9 +336,9 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
               htmltools::tags$div(
                 class = "rword-card",
                 htmltools::tags$strong("Append Bound Stat (<w:sdt>)"),
-                shiny::textInput("stat_binding_id", "Binding ID", placeholder = "e.g. primary_hr"),
-                shiny::textInput("stat_alias", "Alias (optional)", placeholder = "Primary HR"),
-                shiny::textInput("stat_text", "Initial text", placeholder = "HR = 0.72 (p = 0.002)"),
+                shiny::textInput("stat_binding_id", "Binding ID", placeholder = "e.g. primary_hr", width = "100%"),
+                shiny::textInput("stat_alias", "Alias (optional)", placeholder = "Primary HR", width = "100%"),
+                shiny::textInput("stat_text", "Initial text", placeholder = "HR = 0.72 (p = 0.002)", width = "100%"),
                 shiny::actionButton("add_stat_btn", "Append Bound Stat")
               )
             )
@@ -362,6 +393,14 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
       .normalize_gui_snapshot(docx_path)
     })
 
+    output$download_docx <- shiny::downloadHandler(
+      filename = function() basename(docx_path),
+      content = function(file) {
+        file.copy(docx_path, file, overwrite = TRUE)
+      },
+      contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+
     output$summary_pills <- shiny::renderUI({
       snap <- snapshot()
       pf_ok <- isTRUE(snap$preflight$ok)
@@ -410,8 +449,34 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
         bid <- as.character(.gui_or(b$binding_id, paste0("binding_", i)))[[1L]]
         alias <- as.character(.gui_or(b$alias, bid))[[1L]]
         kind <- as.character(.gui_or(b$kind, "inline_stat"))[[1L]]
+        kind_lower <- tolower(kind)
         cur_val <- as.character(.gui_or(b$text, .gui_or(b$preview_text, .gui_or(b$value, ""))))[[1L]]
-        input_id <- paste0("rword_bind_", i)
+        body_control <- if (identical(kind_lower, "table")) {
+          preview <- if (nzchar(trimws(cur_val))) cur_val else "[Table Content Control]"
+          htmltools::tagList(
+            htmltools::tags$div(class = "rword-readonly-box", preview),
+            htmltools::tags$p(
+              class = "rword-readonly-note",
+              "Read-only in GUI \u2014 update programmatically via ",
+              htmltools::tags$code("rword_refresh_table()"),
+              "."
+            )
+          )
+        } else if (identical(kind_lower, "plot")) {
+          preview <- if (nzchar(trimws(cur_val))) cur_val else "[DrawingML Plot]"
+          htmltools::tagList(
+            htmltools::tags$div(class = "rword-readonly-box", preview),
+            htmltools::tags$p(
+              class = "rword-readonly-note",
+              "Read-only in GUI \u2014 update programmatically via ",
+              htmltools::tags$code("rword_refresh_plot()"),
+              "."
+            )
+          )
+        } else {
+          input_id <- paste0("rword_bind_", i)
+          shiny::textInput(input_id, label = NULL, value = cur_val, width = "100%")
+        }
         htmltools::tags$div(
           class = "rword-card",
           htmltools::tags$div(
@@ -419,7 +484,7 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
             htmltools::tags$strong(alias),
             htmltools::tags$span(class = "rword-badge", paste0(bid, " | ", kind))
           ),
-          shiny::textInput(input_id, label = NULL, value = cur_val, width = "100%")
+          body_control
         )
       })
       htmltools::tagList(cards)
@@ -603,12 +668,12 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
         htmltools::tags$div(
           class = "rword-card",
           htmltools::tags$strong("Reverse AST Patch: UpdateGgplotLabs"),
-          shiny::selectInput("ast_binding_id", "Target binding ID", choices = plot_choices),
-          shiny::textInput("ast_lab_title", "Plot title"),
-          shiny::textInput("ast_lab_subtitle", "Plot subtitle"),
-          shiny::textInput("ast_lab_caption", "Plot caption"),
-          shiny::textInput("ast_lab_x", "X-axis label"),
-          shiny::textInput("ast_lab_y", "Y-axis label"),
+          shiny::selectInput("ast_binding_id", "Target binding ID", choices = plot_choices, width = "100%"),
+          shiny::textInput("ast_lab_title", "Plot title", width = "100%"),
+          shiny::textInput("ast_lab_subtitle", "Plot subtitle", width = "100%"),
+          shiny::textInput("ast_lab_caption", "Plot caption", width = "100%"),
+          shiny::textInput("ast_lab_x", "X-axis label", width = "100%"),
+          shiny::textInput("ast_lab_y", "Y-axis label", width = "100%"),
           shiny::actionButton("apply_labs_btn", "Apply Reverse AST Patch", class = "btn-primary")
         ),
         if (!is.null(notice)) {

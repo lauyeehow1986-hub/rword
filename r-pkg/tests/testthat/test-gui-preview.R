@@ -95,6 +95,8 @@ test_that("rword_gui() constructs a standalone shiny.appobj without WordCraft", 
   rword_new() |>
     rword_add_heading("GUI Test Doc", level = 1L) |>
     rword_add_bound_stat("stat_n", "N = 42", alias = "Sample Size") |>
+    rword_add_bound_table("tbl_arm", data.frame(Arm = c("A", "B"), N = c(20L, 22L)), alias = "Arm Table") |>
+    rword_add_plot("fig_km", NULL, alias = "KM Plot") |>
     rword_save(tmp_docx)
 
   writeLines(c(
@@ -104,6 +106,39 @@ test_that("rword_gui() constructs a standalone shiny.appobj without WordCraft", 
 
   app_with_doc <- rword_gui(path = tmp_docx, script_path = tmp_script, launch.browser = FALSE)
   expect_s3_class(app_with_doc, "shiny.appobj")
+
+  tags_rendered <- htmltools::renderTags(rword:::.build_gui_ui(tmp_docx, tmp_script))
+  rendered_html <- as.character(tags_rendered$html)
+  rendered_head <- as.character(tags_rendered$head)
+  expect_match(rendered_html, "container-fluid", fixed = TRUE)
+  expect_match(rendered_head, ".rword-sdt-badge", fixed = TRUE)
+  expect_match(rendered_html, "download_docx", fixed = TRUE)
+  expect_match(rendered_html, "studio_tabs", fixed = TRUE)
+
+  suppressPackageStartupMessages(suppressWarnings(require("shiny", quietly = TRUE)))
+  shiny::testServer(app_with_doc, {
+    bindings_html <- as.character(output$bindings_editor$html)
+    expect_match(bindings_html, "rword_bind_1", fixed = TRUE)
+    expect_match(bindings_html, "<input", fixed = TRUE)
+    expect_match(bindings_html, "rword_refresh_table()", fixed = TRUE)
+    expect_match(bindings_html, "Read-only in GUI", fixed = TRUE)
+  })
+
+  # Verify read-only plot card helper when a DrawingML plot binding is present
+  tmp_plot_docx <- tempfile(fileext = ".docx")
+  tmp_png <- tempfile(fileext = ".png")
+  on.exit(unlink(c(tmp_plot_docx, tmp_png), force = TRUE), add = TRUE)
+  grDevices::png(tmp_png, width = 320, height = 240, res = 96)
+  plot(1:3, 1:3)
+  grDevices::dev.off()
+  rword_new() |>
+    rword_add_plot("fig_real", tmp_png, width_in = 3, height_in = 2, dpi = 72, alias = "Real Plot") |>
+    rword_save(tmp_plot_docx)
+  app_with_plot <- rword_gui(path = tmp_plot_docx, launch.browser = FALSE)
+  shiny::testServer(app_with_plot, {
+    bindings_html <- as.character(output$bindings_editor$html)
+    expect_match(bindings_html, "rword_refresh_plot()", fixed = TRUE)
+  })
 
   app_starter <- rword_gui(path = NULL, launch.browser = FALSE)
   expect_s3_class(app_starter, "shiny.appobj")
