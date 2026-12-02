@@ -132,19 +132,25 @@ rword_refresh_table <- function(path, binding_id, df, output_path = path, na_str
   )
 }
 
-#' Surgically refresh a bound `<w:sdt>` plot control with an updated image file
+#' Surgically refresh a bound `<w:sdt>` plot control with an updated image or plot object
 #'
-#' Embeds `image_path` (`.png`, `.jpg`/`.jpeg`, or `.svg`) into `word/media/` and
-#' replaces ONLY the matching `<w:sdt>` Content Control with `DrawingML` XML.
+#' Embeds `image_path` (an existing `.png`, `.jpg`/`.jpeg`, or `.svg` file, or a
+#' `ggplot` / plotting closure / printable plot object rendered automatically)
+#' into `word/media/` and replaces ONLY the matching `<w:sdt>` Content Control
+#' with `DrawingML` XML.
 #'
 #' @param path Path to an existing `.docx` file.
 #' @param binding_id Binding identifier used for the plot Content Control.
-#' @param image_path Path to the updated image file (`.png`, `.jpg`, `.jpeg`, or `.svg`).
+#' @param image_path Path to the updated image file (`.png`, `.jpg`, `.jpeg`, or
+#'   `.svg`), or a `ggplot` object, zero-argument plotting function, or printable
+#'   plot object.
 #' @param width_in Width in inches (exact EMU conversion: `width_in * 914400`).
 #' @param height_in Height in inches (exact EMU conversion: `height_in * 914400`).
 #' @param alias Human-readable label for the Content Control (defaults to `binding_id`).
 #' @param alt_text Accessibility alternative text for `wp:docPr` (defaults to `alias`).
 #' @param output_path Destination `.docx` path (defaults to updating `path` in-place).
+#' @param dpi Resolution in DPI when `image_path` is a plot object (default `300`).
+#' @param format Output format when `image_path` is a plot object (`"png"` or `"svg"`).
 #' @return Integer count of matched plot controls refreshed.
 #' @export
 rword_refresh_plot <- function(
@@ -155,13 +161,36 @@ rword_refresh_plot <- function(
   height_in = 4,
   alias = binding_id,
   alt_text = alias,
-  output_path = path
+  output_path = path,
+  dpi = 300,
+  format = c("png", "svg")
 ) {
   if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
     stop("`path` must point to an existing `.docx` file.", call. = FALSE)
   }
-  if (!is.character(image_path) || length(image_path) != 1L || is.na(image_path) || !nzchar(image_path) || !file.exists(image_path)) {
-    stop("`image_path` must point to an existing image file.", call. = FALSE)
+  if (is.null(image_path)) {
+    stop("`image_path` must be an existing image file path or a plot object.", call. = FALSE)
+  }
+  if (is.character(image_path)) {
+    if (length(image_path) != 1L || is.na(image_path) || !nzchar(image_path) || !file.exists(image_path)) {
+      stop("`image_path` must point to an existing image file.", call. = FALSE)
+    }
+    resolved_image_path <- normalizePath(image_path, winslash = "/", mustWork = TRUE)
+  } else {
+    format <- match.arg(format)
+    rendered <- .render_plot_to_file(
+      plot = image_path,
+      width_in = width_in,
+      height_in = height_in,
+      dpi = dpi,
+      format = format
+    )
+    on.exit({
+      if (isTRUE(rendered$temporary) && file.exists(rendered$path)) {
+        unlink(rendered$path, force = TRUE)
+      }
+    }, add = TRUE)
+    resolved_image_path <- normalizePath(rendered$path, winslash = "/", mustWork = TRUE)
   }
   if (!is.character(output_path) || length(output_path) != 1L || is.na(output_path) || !nzchar(output_path)) {
     stop("`output_path` must be a non-empty scalar character file path.", call. = FALSE)
@@ -186,7 +215,7 @@ rword_refresh_plot <- function(
     output_path,
     bid,
     al,
-    normalizePath(image_path, winslash = "/", mustWork = TRUE),
+    resolved_image_path,
     width_emu,
     height_emu,
     alt

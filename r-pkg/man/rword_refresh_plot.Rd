@@ -2,7 +2,7 @@
 % Please edit documentation in R/bindings.R
 \name{rword_refresh_plot}
 \alias{rword_refresh_plot}
-\title{Surgically refresh a bound \verb{<w:sdt>} plot control with an updated image file}
+\title{Surgically refresh a bound \verb{<w:sdt>} plot control with an updated image or plot object}
 \usage{
 rword_refresh_plot(
   path,
@@ -12,7 +12,9 @@ rword_refresh_plot(
   height_in = 4,
   alias = binding_id,
   alt_text = alias,
-  output_path = path
+  output_path = path,
+  dpi = 300,
+  format = c("png", "svg")
 )
 }
 \arguments{
@@ -20,7 +22,9 @@ rword_refresh_plot(
 
 \item{binding_id}{Binding identifier used for the plot Content Control.}
 
-\item{image_path}{Path to the updated image file (\code{.png}, \code{.jpg}, \code{.jpeg}, or \code{.svg}).}
+\item{image_path}{Path to the updated image file (\code{.png}, \code{.jpg}, \code{.jpeg}, or
+\code{.svg}), or a \code{ggplot} object, zero-argument plotting function, or printable
+plot object.}
 
 \item{width_in}{Width in inches (exact EMU conversion: \code{width_in * 914400}).}
 
@@ -31,11 +35,17 @@ rword_refresh_plot(
 \item{alt_text}{Accessibility alternative text for \code{wp:docPr} (defaults to \code{alias}).}
 
 \item{output_path}{Destination \code{.docx} path (defaults to updating \code{path} in-place).}
+
+\item{dpi}{Resolution in DPI when \code{image_path} is a plot object (default \code{300}).}
+
+\item{format}{Output format when \code{image_path} is a plot object (\code{"png"} or \code{"svg"}).}
 }
 \value{
 Integer count of matched plot controls refreshed.
 }
 \description{
-Embeds \code{image_path} (\code{.png}, \code{.jpg}/\code{.jpeg}, or \code{.svg}) into \verb{word/media/} and
-replaces ONLY the matching \verb{<w:sdt>} Content Control with \code{DrawingML} XML.
+Embeds \code{image_path} (an existing \code{.png}, \code{.jpg}/\code{.jpeg}, or \code{.svg} file, or a
+\code{ggplot} / plotting closure / printable plot object rendered automatically)
+into \verb{word/media/} and replaces ONLY the matching \verb{<w:sdt>} Content Control
+with \code{DrawingML} XML.
 }

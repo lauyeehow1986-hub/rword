@@ -39,6 +39,7 @@ rword_sanitize_docx_options <- function(path, output_path, strip_deletions, acce
 rword_sanitize_docx_full <- function(path, output_path, strip_deletions, accept_insertions, strip_format_changes, strip_comments, strip_core_props, strip_hidden_text, redact_text_pii, pii_pattern, pii_replacement) .Call(wrap__rword_sanitize_docx_full, path, output_path, strip_deletions, accept_insertions, strip_format_changes, strip_comments, strip_core_props, strip_hidden_text, redact_text_pii, pii_pattern, pii_replacement)
 rword_update_paragraph_docx <- function(path, block_index, new_text, bold, italic) .Call(wrap__rword_update_paragraph_docx, path, block_index, new_text, bold, italic)
 rword_delete_paragraph_docx <- function(path, block_index) .Call(wrap__rword_delete_paragraph_docx, path, block_index)
+rword_remove_binding_docx <- function(path, binding_id) .Call(wrap__rword_remove_binding_docx, path, binding_id)
 rword_preflight_json <- function(path) .Call(wrap__rword_preflight_json, path)
 wordcraft_control_send <- function(port, method, params_json, control_key) .Call(wrap__wordcraft_control_send, port, method, params_json, control_key)
 wordcraft_cli_export_pdf <- function(input_path, output_path, profile) .Call(wrap__wordcraft_cli_export_pdf, input_path, output_path, profile)

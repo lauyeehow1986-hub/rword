@@ -207,3 +207,81 @@ test_that("paragraph update/delete FFI and GUI tryCatch protect Studio from cras
     expect_match(cs_html, "NULL", fixed = TRUE)
   })
 })
+
+test_that("rword_refresh_plot() accepts plot objects, rword_remove_binding_docx() removes charts, and Studio manager/run-script work E2E", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("htmltools")
+
+  tmp_docx <- tempfile(fileext = ".docx")
+  tmp_png1 <- tempfile(fileext = ".png")
+  tmp_png2 <- tempfile(fileext = ".png")
+  tmp_script <- tempfile(fileext = ".R")
+  on.exit(unlink(c(tmp_docx, tmp_png1, tmp_png2, tmp_script), force = TRUE), add = TRUE)
+
+  grDevices::png(tmp_png1, width = 320, height = 240, res = 96)
+  plot(1:4, 1:4, col = "blue", main = "Initial Chart")
+  grDevices::dev.off()
+
+  grDevices::png(tmp_png2, width = 320, height = 240, res = 96)
+  plot(1:5, (1:5)^2, col = "red", main = "Uploaded Replacement Chart")
+  grDevices::dev.off()
+
+  rword_new() |>
+    rword_add_heading("Chart Document", level = 1L) |>
+    rword_add_plot("fig_km", tmp_png1, width_in = 5, height_in = 3.5, dpi = 96, alias = "KM Chart") |>
+    rword_save(tmp_docx)
+
+  html_before <- rword_render_html(tmp_docx, FALSE)
+
+  # 1. rword_refresh_plot() directly with a plotting closure
+  matched <- rword_refresh_plot(
+    tmp_docx,
+    "fig_km",
+    function() plot(1:6, sin(1:6), main = "Closure Plot"),
+    width_in = 5,
+    height_in = 3.5,
+    dpi = 96
+  )
+  expect_equal(matched, 1L)
+  html_after_closure <- rword_render_html(tmp_docx, FALSE)
+  expect_false(identical(html_before, html_after_closure))
+
+  # 2. Studio testServer: replace chart via upload, then run companion script, then remove chart
+  writeLines(c(
+    "doc <- rword_read_docx(rword_docx_path)",
+    'rword_add_paragraph(doc, "Executed script update marker.")',
+    "rword_save(doc, rword_docx_path)"
+  ), tmp_script)
+
+  app <- rword_gui(path = tmp_docx, script_path = tmp_script, launch.browser = FALSE)
+  suppressPackageStartupMessages(suppressWarnings(require("shiny", quietly = TRUE)))
+  shiny::testServer(app, {
+    pm_html <- as.character(output$plot_manager$html)
+    expect_match(pm_html, "Chart Image Manager", fixed = TRUE)
+
+    # Replace chart via uploaded fileInput payload
+    session$setInputs(
+      plot_mgr_binding_id = "fig_km",
+      plot_mgr_upload = data.frame(name = "replacement.png", datapath = tmp_png2, stringsAsFactors = FALSE),
+      plot_mgr_width = 5,
+      plot_mgr_height = 3.5,
+      replace_plot_btn = 1L
+    )
+    html_after_upload <- rword_render_html(tmp_docx, FALSE)
+    expect_false(identical(html_after_closure, html_after_upload))
+
+    # Run companion script & refresh preview
+    session$setInputs(run_script_btn = 1L)
+    expect_match(rword_render_html(tmp_docx, FALSE), "Executed script update marker.", fixed = TRUE)
+    expect_match(as.character(output$codesync_panel$html), "Executed", fixed = TRUE)
+
+    # Remove chart binding
+    session$setInputs(
+      plot_mgr_binding_id = "fig_km",
+      remove_plot_btn = 1L
+    )
+    snap_after_remove <- jsonlite::fromJSON(rword:::rword_gui_snapshot_json(tmp_docx), simplifyVector = FALSE)
+    expect_equal(length(snap_after_remove$bindings), 0L)
+    expect_match(rword_render_html(tmp_docx, FALSE), "Chart Document", fixed = TRUE)
+  })
+})

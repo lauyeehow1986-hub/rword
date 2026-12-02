@@ -791,6 +791,54 @@ fn rword_delete_paragraph_docx(path: &str, block_index: i32) -> Result<bool> {
     Ok(true)
 }
 
+fn remove_sdt_blocks_by_id(blocks: &mut Vec<Block>, target_id: &str) -> usize {
+    let mut removed = 0usize;
+    let mut idx = 0usize;
+    while idx < blocks.len() {
+        let is_match = matches!(&blocks[idx], Block::Sdt(sdt) if sdt.binding_id == target_id);
+        if is_match {
+            blocks.remove(idx);
+            removed += 1;
+            continue;
+        }
+        match &mut blocks[idx] {
+            Block::Sdt(sdt) => {
+                removed += remove_sdt_blocks_by_id(&mut sdt.content, target_id);
+            }
+            Block::Table(tbl) => {
+                for row in &mut tbl.rows {
+                    for cell in &mut row.cells {
+                        removed += remove_sdt_blocks_by_id(&mut cell.blocks, target_id);
+                    }
+                }
+            }
+            Block::Paragraph(_) => {}
+        }
+        idx += 1;
+    }
+    removed
+}
+
+/// Remove bound `<w:sdt>` Content Controls matching `binding_id` from an existing `.docx` file.
+#[extendr]
+fn rword_remove_binding_docx(path: &str, binding_id: &str) -> Result<bool> {
+    let bid = binding_id.trim();
+    if bid.is_empty() {
+        return Err(Error::Other(
+            "`binding_id` must be a non-empty scalar string.".to_string(),
+        ));
+    }
+    let (mut doc, pkg) = rword_ooxml::read_docx(Path::new(path))
+        .map_err(|e| Error::Other(format!("Failed to read '{path}': {e}")))?;
+    let removed = remove_sdt_blocks_by_id(&mut doc.blocks, bid);
+    if removed == 0 {
+        return Ok(false);
+    }
+    rword_ooxml::write_docx(&doc, Some(&pkg), Path::new(path))
+        .map_err(|e| Error::Other(format!("Failed to write '{path}': {e}")))?;
+    Ok(true)
+}
+
 /// Export a `.docx` document to PDF via headless `wordcraft-cli`.
 #[extendr]
 fn wordcraft_cli_export_pdf(input_path: &str, output_path: &str, profile: &str) -> Result<bool> {
@@ -972,6 +1020,7 @@ extendr_module! {
     fn rword_sanitize_docx_full;
     fn rword_update_paragraph_docx;
     fn rword_delete_paragraph_docx;
+    fn rword_remove_binding_docx;
     fn rword_preflight_json;
     fn rword_render_html;
     fn rword_gui_snapshot_json;

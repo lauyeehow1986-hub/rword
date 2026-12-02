@@ -113,6 +113,43 @@
   .gui_notify_message(msg, type = "error")
 }
 
+.stage_uploaded_image <- function(upload) {
+  if (is.null(upload) || !(is.data.frame(upload) || is.list(upload)) || is.null(upload$datapath) || length(upload$datapath) < 1L) {
+    stop("Choose an image file (.png, .jpg, .jpeg, .svg) before continuing.", call. = FALSE)
+  }
+  src <- as.character(upload$datapath[[1L]])
+  if (is.na(src) || !nzchar(src) || !file.exists(src)) {
+    stop("Uploaded image file path is missing or does not exist.", call. = FALSE)
+  }
+  raw_name <- if (!is.null(upload$name) && length(upload$name) >= 1L) as.character(upload$name[[1L]]) else src
+  ext <- tolower(tools::file_ext(raw_name))
+  if (!ext %in% c("png", "jpg", "jpeg", "svg")) {
+    stop("Unsupported image extension '.", ext, "'. Use .png, .jpg, .jpeg, or .svg.", call. = FALSE)
+  }
+  staged <- tempfile(pattern = "rword_upload_", fileext = paste0(".", ext))
+  if (!isTRUE(file.copy(src, staged, overwrite = TRUE))) {
+    stop("Failed to stage uploaded image file.", call. = FALSE)
+  }
+  normalizePath(staged, winslash = "/", mustWork = TRUE)
+}
+
+.find_run_env_ggplot <- function(run_env, binding_id = "") {
+  candidates <- character(0L)
+  if (nzchar(binding_id)) {
+    candidates <- c(candidates, binding_id, sub("^fig_", "p_", binding_id))
+  }
+  candidates <- unique(c(candidates, "p_km", ls(envir = run_env, all.names = FALSE)))
+  for (nm in candidates) {
+    if (nzchar(nm) && exists(nm, envir = run_env, inherits = FALSE)) {
+      val <- get(nm, envir = run_env, inherits = FALSE)
+      if (inherits(val, "ggplot") || inherits(val, "gg")) {
+        return(val)
+      }
+    }
+  }
+  NULL
+}
+
 .open_preview_html <- function(output_html) {
   has_rstudio_viewer <- requireNamespace("rstudioapi", quietly = TRUE) &&
     isTRUE(tryCatch(rstudioapi::hasFun("viewer"), error = function(e) FALSE))
@@ -322,7 +359,8 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
             htmltools::tags$div(
               style = "padding-top:12px;",
               shiny::uiOutput("bindings_editor"),
-              shiny::actionButton("refresh_bindings", "Refresh Bindings", class = "btn-primary")
+              shiny::actionButton("refresh_bindings", "Refresh Bindings", class = "btn-primary"),
+              shiny::uiOutput("plot_manager")
             )
           ),
           shiny::tabPanel(
@@ -354,6 +392,19 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
                 shiny::textInput("stat_alias", "Alias (optional)", placeholder = "Primary HR", width = "100%"),
                 shiny::textInput("stat_text", "Initial text", placeholder = "HR = 0.72 (p = 0.002)", width = "100%"),
                 shiny::actionButton("add_stat_btn", "Append Bound Stat")
+              ),
+              htmltools::tags$div(
+                class = "rword-card",
+                htmltools::tags$strong("Upload & Append Chart (<w:sdt>)"),
+                shiny::textInput("new_plot_binding_id", "Chart binding ID", placeholder = "e.g. fig_km_extra", width = "100%"),
+                shiny::textInput("new_plot_alias", "Alias (optional)", placeholder = "KM Survival Plot", width = "100%"),
+                shiny::fileInput("new_plot_upload", "Upload chart image (.png, .jpg, .svg)", accept = c(".png", ".jpg", ".jpeg", ".svg"), width = "100%"),
+                htmltools::tags$div(
+                  style = "display:grid;grid-template-columns:1fr 1fr;gap:8px;",
+                  shiny::numericInput("new_plot_width", "Width (in)", value = 6, min = 0.5, max = 12, step = 0.25, width = "100%"),
+                  shiny::numericInput("new_plot_height", "Height (in)", value = 3.8, min = 0.5, max = 12, step = 0.25, width = "100%")
+                ),
+                shiny::actionButton("add_plot_btn", "Append Chart")
               ),
               htmltools::tags$div(
                 class = "rword-card",
@@ -521,6 +572,107 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
         )
       })
       htmltools::tagList(cards)
+    })
+
+    output$plot_manager <- shiny::renderUI({
+      snap <- snapshot()
+      bindings <- snap$bindings
+      if (length(bindings) == 0L) {
+        return(NULL)
+      }
+      is_plot <- vapply(bindings, function(b) identical(tolower(.scalar_chr(b$kind, na_string = "")), "plot"), logical(1L))
+      plot_bindings <- bindings[is_plot]
+      if (length(plot_bindings) == 0L) {
+        return(NULL)
+      }
+      choice_vals <- vapply(plot_bindings, function(b) .scalar_chr(b$binding_id, na_string = ""), character(1L))
+      choice_names <- vapply(plot_bindings, function(b) {
+        bid <- .scalar_chr(b$binding_id, na_string = "")
+        al <- .scalar_chr(b$alias, na_string = bid)
+        if (nzchar(al) && !identical(al, bid)) sprintf("%s (%s)", al, bid) else bid
+      }, character(1L))
+      choices <- stats::setNames(choice_vals, choice_names)
+      cur_sel <- shiny::isolate(.scalar_chr(input$plot_mgr_binding_id, na_string = ""))
+      selected <- if (nzchar(cur_sel) && (cur_sel %in% choice_vals)) cur_sel else choice_vals[[1L]]
+
+      htmltools::tags$div(
+        class = "rword-card",
+        style = "margin-top:12px;",
+        htmltools::tags$strong("Chart Image Manager (Upload / Replace / Remove)"),
+        shiny::selectInput("plot_mgr_binding_id", "Target chart binding", choices = choices, selected = selected, width = "100%"),
+        shiny::fileInput("plot_mgr_upload", "Upload replacement image (.png, .jpg, .svg)", accept = c(".png", ".jpg", ".jpeg", ".svg"), width = "100%"),
+        htmltools::tags$div(
+          style = "display:grid;grid-template-columns:1fr 1fr;gap:8px;",
+          shiny::numericInput("plot_mgr_width", "Width (in)", value = 6, min = 0.5, max = 12, step = 0.25, width = "100%"),
+          shiny::numericInput("plot_mgr_height", "Height (in)", value = 3.8, min = 0.5, max = 12, step = 0.25, width = "100%")
+        ),
+        htmltools::tags$div(
+          style = "display:flex;gap:8px;flex-wrap:wrap;",
+          shiny::actionButton("replace_plot_btn", "Replace Chart Image", class = "btn-primary"),
+          shiny::actionButton("remove_plot_btn", "Remove Chart", class = "btn-danger")
+        )
+      )
+    })
+
+    shiny::observeEvent(input$replace_plot_btn, {
+      tryCatch({
+        bid <- trimws(.scalar_chr(input$plot_mgr_binding_id, na_string = ""))
+        if (!nzchar(bid)) {
+          .gui_notify_message("Select a target chart binding.", type = "warning")
+          return()
+        }
+        staged <- .stage_uploaded_image(input$plot_mgr_upload)
+        on.exit(unlink(staged, force = TRUE), add = TRUE)
+        w <- suppressWarnings(as.numeric(input$plot_mgr_width)[[1L]])
+        h <- suppressWarnings(as.numeric(input$plot_mgr_height)[[1L]])
+        if (is.na(w) || !is.finite(w) || w <= 0) w <- 6
+        if (is.na(h) || !is.finite(h) || h <= 0) h <- 3.8
+        matched <- rword_refresh_plot(docx_path, bid, staged, width_in = w, height_in = h)
+        doc_rev(doc_rev() + 1L)
+        .gui_notify_message(sprintf("Replaced chart image for '%s' (%d matched).", bid, as.integer(matched)), type = "message")
+      }, error = function(e) .gui_notify_error(e))
+    })
+
+    shiny::observeEvent(input$remove_plot_btn, {
+      tryCatch({
+        bid <- trimws(.scalar_chr(input$plot_mgr_binding_id, na_string = ""))
+        if (!nzchar(bid)) {
+          .gui_notify_message("Select a chart binding to remove.", type = "warning")
+          return()
+        }
+        removed <- isTRUE(rword_remove_binding_docx(docx_path, bid))
+        doc_rev(doc_rev() + 1L)
+        if (removed) {
+          .gui_notify_message(sprintf("Removed chart '%s'.", bid), type = "message")
+        } else {
+          .gui_notify_message(sprintf("Chart binding '%s' was not found.", bid), type = "warning")
+        }
+      }, error = function(e) .gui_notify_error(e))
+    })
+
+    shiny::observeEvent(input$add_plot_btn, {
+      tryCatch({
+        bid <- trimws(.scalar_chr(input$new_plot_binding_id, na_string = ""))
+        if (!nzchar(bid)) {
+          .gui_notify_message("Enter a non-empty Chart binding ID.", type = "warning")
+          return()
+        }
+        staged <- .stage_uploaded_image(input$new_plot_upload)
+        on.exit(unlink(staged, force = TRUE), add = TRUE)
+        alias <- trimws(.scalar_chr(input$new_plot_alias, na_string = ""))
+        if (!nzchar(alias)) alias <- bid
+        w <- suppressWarnings(as.numeric(input$new_plot_width)[[1L]])
+        h <- suppressWarnings(as.numeric(input$new_plot_height)[[1L]])
+        if (is.na(w) || !is.finite(w) || w <= 0) w <- 6
+        if (is.na(h) || !is.finite(h) || h <= 0) h <- 3.8
+        doc <- rword_read_docx(docx_path)
+        rword_add_plot(doc, binding_id = bid, plot = staged, width_in = w, height_in = h, alias = alias)
+        rword_save(doc, docx_path)
+        doc_rev(doc_rev() + 1L)
+        shiny::updateTextInput(session, "new_plot_binding_id", value = "")
+        shiny::updateTextInput(session, "new_plot_alias", value = "")
+        .gui_notify_message(sprintf("Appended chart '%s'.", bid), type = "message")
+      }, error = function(e) .gui_notify_error(e))
     })
 
     shiny::observeEvent(input$refresh_bindings, {
@@ -823,7 +975,11 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
           shiny::textInput("ast_lab_caption", "Plot caption", width = "100%"),
           shiny::textInput("ast_lab_x", "X-axis label", width = "100%"),
           shiny::textInput("ast_lab_y", "Y-axis label", width = "100%"),
-          shiny::actionButton("apply_labs_btn", "Apply Reverse AST Patch", class = "btn-primary")
+          htmltools::tags$div(
+            style = "display:flex;gap:8px;flex-wrap:wrap;",
+            shiny::actionButton("apply_labs_btn", "Apply Reverse AST Patch", class = "btn-primary"),
+            shiny::actionButton("run_script_btn", "Run Script & Refresh Preview", class = "btn-success")
+          )
         ),
         if (!is.null(notice)) {
           htmltools::tags$div(
@@ -867,6 +1023,48 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
           sync_notice(sprintf("Shielded '%s' (computed_locked): %s", bid, .gui_or(outcome$suggested_comment, "Refused silent overwrite.")))
         } else {
           sync_notice(sprintf("Reverse patch status for '%s': %s", bid, .gui_or(outcome$status, "unknown")))
+        }
+      }, error = function(e) .gui_notify_error(e, sync_notice))
+    })
+
+    shiny::observeEvent(input$run_script_btn, {
+      tryCatch({
+        if (is.null(script_path) || !nzchar(script_path) || !file.exists(script_path)) {
+          .gui_notify_message("No companion R script attached.", type = "warning")
+          return()
+        }
+        before_sha <- rword_file_sha256(docx_path)
+        run_env <- new.env(parent = globalenv())
+        run_env$rword_docx_path <- docx_path
+        source(script_path, local = run_env)
+        after_sha <- rword_file_sha256(docx_path)
+
+        bid <- .scalar_chr(input$ast_binding_id, na_string = "")
+        refreshed_via_plot <- FALSE
+        if (identical(before_sha, after_sha)) {
+          plot_obj <- .find_run_env_ggplot(run_env, bid)
+          snap <- snapshot()
+          plot_ids <- vapply(
+            snap$bindings[vapply(snap$bindings, function(b) identical(tolower(.scalar_chr(b$kind, "")), "plot"), logical(1L))],
+            function(b) .scalar_chr(b$binding_id, ""),
+            character(1L)
+          )
+          target_bid <- if (nzchar(bid) && (bid %in% plot_ids)) bid else if (length(plot_ids) > 0L) plot_ids[[1L]] else ""
+          if (!is.null(plot_obj) && nzchar(target_bid)) {
+            rword_refresh_plot(docx_path, target_bid, plot_obj, width_in = 6, height_in = 3.8)
+            refreshed_via_plot <- TRUE
+            bid <- target_bid
+          }
+        }
+
+        doc_rev(doc_rev() + 1L)
+        script_rev(script_rev() + 1L)
+        if (refreshed_via_plot) {
+          sync_notice(sprintf("Executed '%s' and refreshed chart '%s' in document.", basename(script_path), bid))
+        } else if (!identical(before_sha, after_sha)) {
+          sync_notice(sprintf("Executed '%s' and refreshed document preview.", basename(script_path)))
+        } else {
+          sync_notice(sprintf("Executed '%s' (no direct changes detected on '%s').", basename(script_path), basename(docx_path)))
         }
       }, error = function(e) .gui_notify_error(e, sync_notice))
     })
