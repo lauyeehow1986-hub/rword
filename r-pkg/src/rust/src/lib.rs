@@ -846,6 +846,20 @@ impl RwordWatcher {
     }
 }
 
+/// Render a `.docx` document as a self-contained HTML5 page with optional inspector panels.
+#[extendr]
+fn rword_render_html(path: &str, include_inspector: bool) -> Result<String> {
+    rword_ooxml::render_docx_to_html(Path::new(path), include_inspector)
+        .map_err(|e| Error::Other(format!("Failed to render '{path}' to HTML: {e}")))
+}
+
+/// Build a structured JSON snapshot of a `.docx` file for the interactive Shiny / RStudio GUI.
+#[extendr]
+fn rword_gui_snapshot_json(path: &str) -> Result<String> {
+    rword_ooxml::docx_gui_snapshot_json(Path::new(path))
+        .map_err(|e| Error::Other(format!("Failed to build GUI snapshot for '{path}': {e}")))
+}
+
 extendr_module! {
     mod rword;
     impl RwordDoc;
@@ -867,6 +881,8 @@ extendr_module! {
     fn rword_sanitize_docx;
     fn rword_sanitize_docx_options;
     fn rword_preflight_json;
+    fn rword_render_html;
+    fn rword_gui_snapshot_json;
     fn wordcraft_control_send;
     fn wordcraft_cli_export_pdf;
     fn wordcraft_cli_recalculate_fields;

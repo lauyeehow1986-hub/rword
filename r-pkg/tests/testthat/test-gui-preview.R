@@ -1,0 +1,110 @@
+test_that("rword_preview() renders standalone HTML5 from rword_doc and saved .docx with XSS escaping, bindings, PNG, Track Changes, and GxP seal", {
+  tmp_dir <- tempfile("rword_gui_preview_")
+  dir.create(tmp_dir, recursive = TRUE)
+  on.exit(unlink(tmp_dir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  png_path <- file.path(tmp_dir, "plot.png")
+  grDevices::png(png_path, width = 320, height = 240, res = 96)
+  plot(1:5, (1:5)^2, type = "b", main = "Preview Plot")
+  grDevices::dev.off()
+  expect_true(file.exists(png_path))
+
+  doc <- rword_new() |>
+    rword_add_heading("Phase III Preview Report", level = 1L) |>
+    rword_add_paragraph("Untrusted payload: <script>alert(1)</script> should be escaped.") |>
+    rword_add_bound_stat("primary_hr", "HR = 0.72 (p = 0.002)", alias = "Primary HR") |>
+    rword_add_bound_table("cohort_tbl", head(mtcars[, 1:3], 3), alias = "Cohort Table") |>
+    rword_add_plot("fig_km", png_path, width_in = 4, height_in = 3, dpi = 96, alias = "KM Curve")
+
+  # 1. Preview directly from an in-memory rword_doc object
+  html_from_doc <- file.path(tmp_dir, "from_doc.html")
+  ret_doc <- rword_preview(doc, output_html = html_from_doc, open = FALSE, inspector = TRUE)
+  expect_identical(ret_doc, html_from_doc)
+  expect_true(file.exists(html_from_doc))
+
+  raw_doc_html <- paste(readLines(html_from_doc, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  expect_match(raw_doc_html, "<!DOCTYPE html>", ignore.case = TRUE)
+  expect_false(grepl("<script>alert\\(1\\)</script>", raw_doc_html, fixed = FALSE))
+  expect_match(raw_doc_html, "&lt;script&gt;alert\\(1\\)&lt;/script&gt;")
+  expect_match(raw_doc_html, "primary_hr")
+  expect_match(raw_doc_html, "cohort_tbl")
+  expect_match(raw_doc_html, "fig_km")
+  expect_match(raw_doc_html, "data:image/png;base64,")
+
+  # 2. Preview from saved + GxP-sealed .docx file
+  saved_docx <- file.path(tmp_dir, "sealed_report.docx")
+  rword_save(doc, saved_docx)
+  seal <- rword_seal(saved_docx, source_note = "test-gui-preview.R")
+  expect_match(seal$document_xml_sha256, "^[0-9a-f]{64}$")
+
+  html_from_file <- rword_preview(saved_docx, open = FALSE, inspector = TRUE)
+  on.exit(unlink(html_from_file, force = TRUE), add = TRUE)
+  expect_true(file.exists(html_from_file))
+
+  raw_file_html <- paste(readLines(html_from_file, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  expect_match(raw_file_html, "<!DOCTYPE html>", ignore.case = TRUE)
+  expect_false(grepl("<script>alert\\(1\\)</script>", raw_file_html, fixed = FALSE))
+  expect_match(raw_file_html, "&lt;script&gt;alert\\(1\\)&lt;/script&gt;")
+  expect_match(raw_file_html, "primary_hr")
+  expect_match(raw_file_html, "cohort_tbl")
+  expect_match(raw_file_html, "fig_km")
+  expect_match(raw_file_html, "data:image/png;base64,")
+  expect_match(raw_file_html, "SHA-256|seal|verified|intact", ignore.case = TRUE)
+
+  # 3. Preview from a Track Changes diff .docx created via rword_diff()
+  old_docx <- file.path(tmp_dir, "old.docx")
+  new_docx <- file.path(tmp_dir, "new.docx")
+  diff_docx <- file.path(tmp_dir, "diff.docx")
+  rword_new() |>
+    rword_add_paragraph("The primary endpoint was met.") |>
+    rword_save(old_docx)
+  rword_new() |>
+    rword_add_paragraph("The primary endpoint was statistically significant.") |>
+    rword_save(new_docx)
+  diff_res <- rword_diff(old_docx, new_docx, diff_docx, author = "Reviewer")
+  expect_true(diff_res$insertions >= 1L)
+  rword_seal(diff_docx, source_note = "diff-seal")
+
+  html_diff <- file.path(tmp_dir, "diff.html")
+  rword_preview(diff_docx, output_html = html_diff, open = FALSE, inspector = TRUE)
+  raw_diff_html <- paste(readLines(html_diff, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  expect_match(raw_diff_html, "<!DOCTYPE html>", ignore.case = TRUE)
+  expect_match(raw_diff_html, "statistically")
+  expect_match(raw_diff_html, "met\\.")
+  expect_match(raw_diff_html, "<ins|rword-ins|ins", ignore.case = TRUE)
+  expect_match(raw_diff_html, "<del|rword-del|del", ignore.case = TRUE)
+  expect_match(raw_diff_html, "SHA-256|seal|verified|intact", ignore.case = TRUE)
+})
+
+test_that("rword_preview() rejects invalid inputs cleanly", {
+  expect_error(rword_preview(NA_character_, open = FALSE))
+  expect_error(rword_preview(character(0), open = FALSE))
+  expect_error(rword_preview(NULL, open = FALSE))
+  expect_error(rword_preview("", open = FALSE))
+  expect_error(rword_preview(file.path(tempdir(), "does-not-exist-12345.docx"), open = FALSE))
+})
+
+test_that("rword_gui() constructs a standalone shiny.appobj without WordCraft", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("htmltools")
+
+  tmp_docx <- tempfile(fileext = ".docx")
+  tmp_script <- tempfile(fileext = ".R")
+  on.exit(unlink(c(tmp_docx, tmp_script), force = TRUE), add = TRUE)
+
+  rword_new() |>
+    rword_add_heading("GUI Test Doc", level = 1L) |>
+    rword_add_bound_stat("stat_n", "N = 42", alias = "Sample Size") |>
+    rword_save(tmp_docx)
+
+  writeLines(c(
+    "doc <- rword_new() |>",
+    '  rword_add_bound_stat("stat_n", sprintf("N = %d", 42L))'
+  ), tmp_script)
+
+  app_with_doc <- rword_gui(path = tmp_docx, script_path = tmp_script, launch.browser = FALSE)
+  expect_s3_class(app_with_doc, "shiny.appobj")
+
+  app_starter <- rword_gui(path = NULL, launch.browser = FALSE)
+  expect_s3_class(app_starter, "shiny.appobj")
+})

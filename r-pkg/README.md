@@ -15,6 +15,7 @@
 3. **Parallel Corpus Analytics (`rword_scan_corpus()`)**: Scans hundreds or thousands of `.docx` files concurrently via Rust `'rayon'`, returning columnar R `data.frame` / `tibble` summaries of redlines, tables, bindings, regex matches, and `'SHA-256'` file hashes.
 4. **Tamper-Evident GxP Provenance & Preflight (`rword_seal()`, `rword_verify_seal()`, `rword_sanitize()`, `rword_preflight()`)**: Seals document XML, bound payloads, media assets, and R session hashes inside `customXml/rword-provenance.xml`, strips hidden PII/comments before external sharing, and flags non-portable proprietary fonts with open metric-compatible substitutes.
 5. **Bidirectional Code <-> Word Sync (`rword_open()`, `rword_watch()`, `rword_apply_reverse_patch()`)**: Connects to the live `'WordCraft'` sidecar via loopback TCP and patches `ggplot2::labs()` titles/axis labels and figure sizing back into your R script using `'tree-sitter-r'` AST edits while blocking overwrites of `computed_locked` statistics.
+6. **100% Self-Contained Visual Preview & Studio GUI (`rword_preview()`, `rword_gui()`)**: Renders crisp standalone HTML5 document previews (`rstudioapi::viewer()` / browser) and an interactive Shiny **rword Studio** GUI (`<w:sdt>` live editing, authoring, redlines, GxP sealing, PII stripping, AST sync) with zero WordCraft or Microsoft Word required—while unlocking optional WordCraft GPU editing and PDF export whenever installed.
 
 ## Installation
 

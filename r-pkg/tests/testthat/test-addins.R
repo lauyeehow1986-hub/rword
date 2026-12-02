@@ -1,4 +1,4 @@
-test_that("inst/rstudio/addins.dcf registers all 5 RStudio/Positron addins and exported bindings", {
+test_that("inst/rstudio/addins.dcf registers all 6 RStudio/Positron addins and exported bindings", {
   dcf_path <- system.file("rstudio", "addins.dcf", package = "rword")
   if (!nzchar(dcf_path) || !file.exists(dcf_path)) {
     dcf_path <- testthat::test_path("..", "..", "inst", "rstudio", "addins.dcf")
@@ -6,23 +6,25 @@ test_that("inst/rstudio/addins.dcf registers all 5 RStudio/Positron addins and e
   expect_true(file.exists(dcf_path))
 
   dcf <- read.dcf(dcf_path)
-  expect_equal(nrow(dcf), 5L)
+  expect_equal(nrow(dcf), 6L)
 
   expected_names <- c(
     "Open Active .docx in rword (WordCraft)",
     "Refresh Bound R Stats in .docx",
     "Pull Reviewer Redlines to Console",
     "Push Last ggplot2 Figure to rword",
-    "Toggle Live Bidirectional rword_watch()"
+    "Toggle Live Bidirectional rword_watch()",
+    "Open Self-Contained rword GUI"
   )
   expected_bindings <- c(
     "rword_addin_open_docx",
     "rword_addin_refresh_stats",
     "rword_addin_pull_redlines",
     "rword_addin_push_last_plot",
-    "rword_addin_toggle_watch"
+    "rword_addin_toggle_watch",
+    "rword_addin_open_gui"
   )
-  expected_interactive <- c("true", "false", "false", "false", "true")
+  expected_interactive <- c("true", "false", "false", "false", "true", "true")
 
   expect_identical(unname(dcf[, "Name"]), expected_names)
   expect_identical(unname(dcf[, "Binding"]), expected_bindings)

@@ -1,4 +1,5 @@
 pub mod diff;
+pub mod html;
 pub mod opc;
 pub mod reader;
 pub mod sdk_adapter;
@@ -13,6 +14,7 @@ use rword_core::{BoundImage, Document};
 use thiserror::Error;
 
 pub use diff::{DiffSummary, auto_tag_sdt_tables, diff_docx, diff_packages};
+pub use html::{docx_gui_snapshot_json, render_docx_to_html};
 pub use opc::{OpcPackage, embed_media_asset};
 pub use surgical::{
     BINDINGS_MANIFEST_PART, PROVENANCE_PART, SOURCEMAP_PART, extract_redlines, file_sha256,

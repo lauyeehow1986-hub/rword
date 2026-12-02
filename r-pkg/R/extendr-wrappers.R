@@ -46,6 +46,8 @@ rword_diff_script_bindings_json <- function(file, old_src, new_src) .Call(wrap__
 rword_apply_viewer_mutation_json <- function(script_path, mutation_json, expected_expr_hash, write_disk) .Call(wrap__rword_apply_viewer_mutation_json, script_path, mutation_json, expected_expr_hash, write_disk)
 rword_embed_sourcemap_docx <- function(docx_path, output_path, sourcemap_json) .Call(wrap__rword_embed_sourcemap_docx, docx_path, output_path, sourcemap_json)
 rword_read_sourcemap_docx <- function(docx_path) .Call(wrap__rword_read_sourcemap_docx, docx_path)
+rword_render_html <- function(path, include_inspector) .Call(wrap__rword_render_html, path, include_inspector)
+rword_gui_snapshot_json <- function(path) .Call(wrap__rword_gui_snapshot_json, path)
 
 #' @export
 `$.RwordDoc` <- function(self, name) {

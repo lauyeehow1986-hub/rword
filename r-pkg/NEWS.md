@@ -34,13 +34,19 @@ live `WordCraft` bridge.
   `rword_dev_off()`, `rword_with_device()`, `rword_document()`, and
   `rword_use_quarto_extension()` for print-DPI `ragg` / `svglite` figure
   rendering and Quarto `<w:sdt>` workflows.
+* **Self-Contained Visual Preview & Interactive GUI**: Added `rword_preview()`
+  for standalone HTML5 document, `<w:sdt>`, plot, redline, and GxP seal
+  inspection without WordCraft, plus `rword_gui()` (an interactive RStudio
+  Viewer / browser Shiny studio with live `<w:sdt>` refresh, authoring, GxP
+  sealing, PII sanitization, AST code sync, and optional high-fidelity
+  `WordCraft` sidecar controls).
 * **Live WordCraft Sidecar Bridge, Two-Way Sync & IDE Addins**: Added
   `rword_install_gui()`, `rword_open()`, `rword_close()`, `rword_cmd()`,
   `rword_batch()`, `rword_inspect()`, `rword_list_commands()`,
   `rword_export_pdf()`, `rword_save_live()`, `rword_send_plot()`, and
   `rword_pull_table()`, along with `rword_index_script()`,
   `rword_diff_bindings()`, `rword_apply_reverse_patch()`, `rword_watch()`,
-  `rword_stop_watch()`, and five `rword_addin_*()` bindings for RStudio and
-  Positron.
+  `rword_stop_watch()`, and six `rword_addin_*()` bindings (including
+  `rword_addin_open_gui()`) for RStudio and Positron.
 * **Offline CRAN-Ready Rust Packaging**: Bundles vendored Rust crate sources in
   `src/rust/vendor.tar.xz` for offline compilation (`CARGO_NET_OFFLINE=true`).

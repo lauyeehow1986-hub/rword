@@ -22,3 +22,8 @@ Name: Toggle Live Bidirectional rword_watch()
 Description: Start or stop non-blocking bidirectional sync on the active R script.
 Binding: rword_addin_toggle_watch
 Interactive: true
+
+Name: Open Self-Contained rword GUI
+Description: Launch the self-contained visual viewer, <w:sdt> binding editor, and audit studio without WordCraft
+Binding: rword_addin_open_gui
+Interactive: true

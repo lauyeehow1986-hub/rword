@@ -4,9 +4,11 @@
 \name{rword-package}
 \alias{rword}
 \alias{rword-package}
-\title{rword: Bidirectional Rust Word Processor and Surgical OOXML Engine}
+\title{rword: Bidirectional Rust Word Processor and Surgical Document Engine}
 \description{
-Provides a pure-Rust, Microsoft Office-independent lossless Office Open XML ('OOXML', .docx) engine backed by 'ooxmlsdk' and a persistent live JSON control-channel bridge to the native GPU-rendered 'WordCraft' desktop word processor. Supports automatic bidirectional Code <-> Word synchronization via 'tree-sitter-r' AST lenses and debounced watchers, surgical live-linked statistical Content Controls ('w:sdt'), Track Changes pull-back, parallel multi-document corpus analytics via 'rayon', tamper-evident 'SHA-256' provenance sealing, 'PII' sanitization, and font-metric preflight auditing.
+\if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
+
+Provides a pure-Rust, Microsoft Office-independent lossless Office Open XML engine backed by 'ooxmlsdk', a self-contained interactive visual viewer and editor for 'RStudio' and web browsers, and an optional live JSON control-channel bridge to the native GPU-rendered 'WordCraft' desktop word processor. Supports automatic bidirectional code and document synchronization via 'tree-sitter-r' abstract syntax tree lenses and file watchers, surgical live-linked statistical Content Controls ('w:sdt'), Track Changes pull-back, parallel multi-document corpus analytics via 'rayon', tamper-evident 'SHA-256' provenance sealing, sensitive metadata removal, and font-metric compatibility auditing.
 }
 \seealso{
 Useful links:

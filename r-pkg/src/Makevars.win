@@ -12,7 +12,7 @@ C_clean: $(SHLIB)
 	rm -Rf $(TARGET_DIR) ./rust/vendor ./rust/crates ./rust/vendored ./rust/vendor-config.toml $(CURDIR)/.cargo
 
 $(STATLIB):
-	SHIM_DIR="$$(pwd -W 2>/dev/null || pwd)"; \
+	SHIM_DIR="$$(cygpath -m "$$(pwd)" 2>/dev/null || pwd)"; \
 	if [ -f ./rust/vendor.tar.xz ]; then \
 		if [ ! -f ./rust/vendored/Cargo.toml ]; then \
 			tar -xf ./rust/vendor.tar.xz -C ./rust; \

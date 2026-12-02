@@ -237,3 +237,43 @@ rword_addin_toggle_watch <- function(
   message(sprintf("Started live bidirectional rword_watch() on %s.", basename(script_path)))
   invisible(TRUE)
 }
+
+#' Open the self-contained rword Studio GUI on the active `.docx` or `.R` context
+#'
+#' RStudio and Positron Addin binding (`Open Self-Contained rword GUI`), also
+#' usable programmatically with explicit `path` and `script_path`. Resolves the
+#' active editor file (`.docx` or companion `.R`/`.Rmd`/`.qmd`) and launches
+#' [rword_gui()] without requiring WordCraft.
+#'
+#' @param path Optional path to a `.docx` (or companion `.R`/`.Rmd`/`.qmd`) file.
+#'   Defaults to the active RStudio/Positron editor document.
+#' @param script_path Optional path to the companion `.R` script for the Code
+#'   Sync (`tree-sitter-r` AST) tab. Defaults to the active `.R` file when one
+#'   is open.
+#' @param ... Additional arguments passed to [rword_gui()] (for example
+#'   `viewer`, `port`, or `launch.browser`).
+#' @return Result of [rword_gui()] (a `shiny.appobj` when `launch.browser = FALSE`).
+#' @export
+rword_addin_open_gui <- function(path = NULL, script_path = NULL, ...) {
+  active <- if (is.null(path) || is.null(script_path)) .addin_active_path() else ""
+
+  resolved_script <- script_path
+  if (is.null(resolved_script)) {
+    candidate_script <- if (is.character(path) && length(path) == 1L && !is.na(path) && nzchar(path)) {
+      path
+    } else {
+      active
+    }
+    if (is.character(candidate_script) && length(candidate_script) == 1L &&
+        !is.na(candidate_script) && nzchar(candidate_script) &&
+        grepl("\\.R$", candidate_script, ignore.case = TRUE) &&
+        file.exists(candidate_script)) {
+      resolved_script <- candidate_script
+    }
+  }
+
+  docx_candidate <- .resolve_companion_docx(if (is.null(path)) active else path)
+  resolved_docx <- if (nzchar(docx_candidate) && file.exists(docx_candidate)) docx_candidate else NULL
+
+  rword_gui(path = resolved_docx, script_path = resolved_script, ...)
+}

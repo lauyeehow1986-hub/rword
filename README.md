@@ -16,6 +16,7 @@
 5. **Tamper-Evident GxP Provenance Seal & PII Sanitization (`rword_seal()`, `rword_verify_seal()`, `rword_sanitize()`)**: Cryptographic SHA-256 audit manifests (`customXml/rword-provenance.xml`) + safe draft/PII stripping.
 6. **Cross-Platform Font & Review Preflight (`rword_preflight()`)**: Detects proprietary Windows fonts and recommends exact metric-compatible open substitutes (Calibri->Carlito, Cambria->Caladea, Times New Roman->Liberation Serif).
 7. **Persistent Authenticated WordCraft Bridge (`rword_open()`, `rword_cmd()`, `rword_pull_table()`, `rword_install_gui()`)**: Pooled loopback TCP control session with Rust `sha2`-verified binary management.
+8. **100% Self-Contained R GUI & HTML Preview (`rword_preview()`, `rword_gui()`)**: Visual `.docx`, `<w:sdt>`, plot, Track Changes, GxP seal, and AST sync studio in RStudio Viewer or web browsers without external binaries—seamlessly unlocking optional high-fidelity WordCraft GPU/PDF controls when installed.
 
 ## Quick Start (Google Antigravity IDE — Orchestrator Neon High)
 

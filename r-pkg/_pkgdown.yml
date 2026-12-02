@@ -92,10 +92,17 @@ reference:
       - print.rword_session
       - print.rword_watcher
 
+  - title: Visual GUI & Preview
+    desc: Render standalone HTML5 previews and launch the self-contained rword Studio GUI without WordCraft.
+    contents:
+      - rword_preview
+      - rword_gui
+
   - title: IDE Addins (RStudio & Positron)
-    desc: Interactive editor addin helpers for opening documents, refreshing stats, and toggling live sync.
+    desc: Interactive editor addin helpers for opening documents, launching the Studio GUI, refreshing stats, and toggling live sync.
     contents:
       - rword_addin_open_docx
+      - rword_addin_open_gui
       - rword_addin_refresh_stats
       - rword_addin_pull_redlines
       - rword_addin_push_last_plot
