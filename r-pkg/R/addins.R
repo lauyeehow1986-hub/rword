@@ -255,11 +255,12 @@ rword_addin_toggle_watch <- function(
 #' @return Result of [rword_gui()] (a `shiny.appobj` when `launch.browser = FALSE`).
 #' @export
 rword_addin_open_gui <- function(path = NULL, script_path = NULL, ...) {
+  is_doc_obj <- inherits(path, "rword_doc") || inherits(path, "RwordDoc")
   active <- if (is.null(path) || is.null(script_path)) .addin_active_path() else ""
 
   resolved_script <- script_path
   if (is.null(resolved_script)) {
-    candidate_script <- if (is.character(path) && length(path) == 1L && !is.na(path) && nzchar(path)) {
+    candidate_script <- if (!is_doc_obj && is.character(path) && length(path) == 1L && !is.na(path) && nzchar(path)) {
       path
     } else {
       active
@@ -272,8 +273,12 @@ rword_addin_open_gui <- function(path = NULL, script_path = NULL, ...) {
     }
   }
 
-  docx_candidate <- .resolve_companion_docx(if (is.null(path)) active else path)
-  resolved_docx <- if (nzchar(docx_candidate) && file.exists(docx_candidate)) docx_candidate else NULL
+  resolved_docx <- if (is_doc_obj) {
+    path
+  } else {
+    docx_candidate <- .resolve_companion_docx(if (is.null(path)) active else path)
+    if (nzchar(docx_candidate) && file.exists(docx_candidate)) docx_candidate else NULL
+  }
 
   rword_gui(path = resolved_docx, script_path = resolved_script, ...)
 }

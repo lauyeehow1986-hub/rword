@@ -50,12 +50,12 @@ test_that("exported R wrappers reject NA/empty scalars cleanly and coerce safe N
   for (bad in bad_scalars) {
     expect_error(rword_add_bound_stat(doc, bad, "1.0"))
   }
-  expect_no_error(rword_add_bound_stat(doc, "stat_na_chr", NA_character_))
-  expect_no_error(rword_add_bound_stat(doc, "stat_na_real", NA_real_))
-  expect_no_error(rword_add_bound_stat(doc, "stat_na_int", NA_integer_))
-  expect_no_error(rword_add_bound_stat(doc, "stat_empty", character(0)))
-  expect_no_error(rword_add_paragraph(doc, NA_character_))
-  expect_no_error(rword_add_paragraph(doc, character(0)))
+  expect_no_error(doc <- rword_add_bound_stat(doc, "stat_na_chr", NA_character_))
+  expect_no_error(doc <- rword_add_bound_stat(doc, "stat_na_real", NA_real_))
+  expect_no_error(doc <- rword_add_bound_stat(doc, "stat_na_int", NA_integer_))
+  expect_no_error(doc <- rword_add_bound_stat(doc, "stat_empty", character(0)))
+  expect_no_error(doc <- rword_add_paragraph(doc, NA_character_))
+  expect_no_error(doc <- rword_add_paragraph(doc, character(0)))
   expect_equal(rword_stats(doc)$bindings, 4L)
 
   expect_error(rword_add_heading(doc, "Bad level", level = NA_integer_))

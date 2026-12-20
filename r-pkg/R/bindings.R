@@ -4,54 +4,96 @@
 #' calls to `rword_refresh()` update ONLY the statistical region while leaving
 #' reviewer prose edits, comments, and Track Changes untouched.
 #'
-#' @param doc An `rword_doc` object.
+#' @param doc An `rword_doc` (`RwordDoc`) object.
 #' @param binding_id Unique identifier for this statistical region.
 #' @param text Initial formatted statistic text (`NA` values are coerced to `""`).
 #' @param alias Human-readable label shown on the Content Control in Word/WordCraft.
-#' @return Invisibly returns `doc` for pipe chaining (`|>`).
+#' @return A new `rword_doc` (`RwordDoc`) object (copy-on-modify).
 #' @export
 rword_add_bound_stat <- function(doc, binding_id, text, alias = binding_id) {
   .check_rword_doc(doc)
-  bid <- .scalar_chr(binding_id, na_string = "")
-  if (!nzchar(bid)) {
-    stop("`binding_id` must be a non-empty scalar string.", call. = FALSE)
-  }
-  doc$add_bound_stat(
-    bid,
-    .scalar_chr(text, na_string = ""),
-    .scalar_chr(alias, na_string = bid)
-  )
-  invisible(doc)
+  bid <- .check_scalar_chr(binding_id, allow_empty = FALSE, allow_blank = FALSE)
+  txt <- .scalar_chr(text, na_string = "")
+  al <- .scalar_chr(alias, na_string = bid)
+  .as_rword_doc(doc$add_bound_stat(bid, txt, al))
 }
 
-#' Append a live-linked tabular R object wrapped in `<w:sdt>`
+#' Append a live-linked tabular R object wrapped in `<w:sdt>` (copy-on-modify S3 generic)
 #'
-#' Converts `df` via [as_rword_table()] (supporting `data.frame`, `tibble`,
-#' `gt`, `flextable`, and `knitr::kable`) and wraps the resulting WordprocessingML
-#' table in a tagged Content Control.
+#' Converts `data` via [as_rword_table()] (supporting `data.frame`, `tibble`,
+#' `gt`, `flextable`, and `knitr::kable`) with `tidyselect` column selection and
+#' renaming on data frames, and wraps the resulting WordprocessingML table in a
+#' tagged Content Control in a new `rword_doc`. For backward compatibility, callers
+#' may also supply `df = ...` via `...`.
 #'
-#' @param doc An `rword_doc` object.
+#' @param doc An `rword_doc` (`RwordDoc`) object.
 #' @param binding_id Unique identifier for this bound table.
-#' @param df A `data.frame`, `tbl_df`, `gt_tbl`, `flextable`, `knitr_kable`,
+#' @param data A `data.frame`, `tbl_df`, `gt_tbl`, `flextable`, `knitr_kable`,
 #'   or coercible tabular object.
-#' @param alias Human-readable label for the Content Control.
+#' @param cols `<tidy-select>` Columns to include (and optionally rename) for
+#'   `data.frame` / `tbl_df` / coercible objects. Defaults to `everything()`.
+#' @param alias Human-readable label for the Content Control (defaults to
+#'   `binding_id`).
 #' @param na_string String used to replace `NA` values (default `""`).
-#' @param ... Additional arguments passed to [as_rword_table()].
-#' @return Invisibly returns `doc` for pipe chaining (`|>`).
+#' @param max_rows Positive integer row-guard parameter (default `1000L`).
+#'   Enforced via SQL/DuckDB `LIMIT` pushdown for `tbl_lazy` and `duckplyr_df`
+#'   inputs with a truncation warning when exceeded; in-memory data frames are
+#'   not truncated.
+#' @param ... Additional arguments passed to S3 methods or [as_rword_table()].
+#' @return A new `rword_doc` (`RwordDoc`) object (copy-on-modify).
 #' @export
-rword_add_bound_table <- function(doc, binding_id, df, alias = binding_id, na_string = "", ...) {
+rword_add_bound_table <- function(
+  doc,
+  binding_id,
+  data,
+  cols = tidyselect::everything(),
+  alias = binding_id,
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
   .check_rword_doc(doc)
-  bid <- .scalar_chr(binding_id, na_string = "")
-  if (!nzchar(bid)) {
-    stop("`binding_id` must be a non-empty scalar string.", call. = FALSE)
+  .check_scalar_chr(binding_id, allow_empty = FALSE, allow_blank = FALSE)
+  if (missing(data)) {
+    dots <- rlang::list2(...)
+    if (!"df" %in% names(dots)) {
+      cli::cli_abort("{.arg data} must be provided.")
+    }
+    df_val <- dots$df
+    dots$df <- NULL
+    return(rlang::inject(rword_add_bound_table(
+      doc = doc,
+      binding_id = binding_id,
+      data = df_val,
+      cols = !!rlang::enquo(cols),
+      alias = alias,
+      na_string = na_string,
+      max_rows = max_rows,
+      !!!dots
+    )))
   }
-  spec <- as_rword_table(df, na_string = na_string, ...)
-  doc$add_bound_table_spec_json(
-    bid,
-    .scalar_chr(alias, na_string = bid),
-    .table_spec_to_json(spec)
-  )
-  invisible(doc)
+  UseMethod("rword_add_bound_table", data)
+}
+
+#' @rdname rword_add_bound_table
+#' @export
+rword_add_bound_table.data.frame <- function(
+  doc,
+  binding_id,
+  data,
+  cols = tidyselect::everything(),
+  alias = binding_id,
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  .check_rword_doc(doc)
+  bid <- .check_scalar_chr(binding_id, allow_empty = FALSE, allow_blank = FALSE)
+  .validate_max_rows(max_rows)
+  al <- .scalar_chr(alias, na_string = bid)
+  selected <- .select_df_columns(data, rlang::enquo(cols))
+  spec <- as_rword_table(selected, na_string = na_string, ...)
+  .as_rword_doc(doc$add_bound_table_spec_json(bid, al, .table_spec_to_json(spec)))
 }
 
 #' Surgically refresh bound `<w:sdt>` statistical regions in an existing `.docx`
@@ -66,67 +108,102 @@ rword_add_bound_table <- function(doc, binding_id, df, alias = binding_id, na_st
 #' @return Integer count of matched Content Controls refreshed.
 #' @export
 rword_refresh <- function(path, bindings, output_path = path, na_string = "") {
-  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
-    stop("`path` must point to an existing `.docx` file.", call. = FALSE)
-  }
-  if (!is.character(output_path) || length(output_path) != 1L || is.na(output_path) || !nzchar(output_path)) {
-    stop("`output_path` must be a non-empty scalar character file path.", call. = FALSE)
-  }
+  norm_path <- .check_existing_file(path)
+  .check_scalar_chr(output_path, allow_empty = FALSE, allow_blank = FALSE)
   if (!is.list(bindings)) {
-    stop("`bindings` must be a named list mapping binding IDs to text values.", call. = FALSE)
+    cli::cli_abort("{.arg bindings} must be a named list mapping binding IDs to text values.")
   }
-  norm_path <- normalizePath(path, winslash = "/", mustWork = TRUE)
+  out_norm <- as.character(fs::path_norm(output_path))
   if (length(bindings) == 0L) {
-    norm_out <- normalizePath(output_path, winslash = "/", mustWork = FALSE)
-    if (!identical(norm_path, norm_out)) {
-      file.copy(norm_path, output_path, overwrite = TRUE)
+    if (!identical(as.character(fs::path_norm(norm_path)), as.character(fs::path_norm(fs::path_abs(output_path))))) {
+      fs::file_copy(norm_path, out_norm, overwrite = TRUE)
     }
     return(0L)
   }
   bnames <- names(bindings)
   if (is.null(bnames) || anyNA(bnames) || any(!nzchar(bnames))) {
-    stop("`bindings` must have non-empty names for every binding entry.", call. = FALSE)
+    cli::cli_abort("{.arg bindings} must have non-empty names for every binding entry.")
   }
   na_fallback <- .scalar_chr(na_string, na_string = "")
   clean_bindings <- lapply(bindings, function(val) .scalar_chr(val, na_string = na_fallback))
   updates_json <- jsonlite::toJSON(clean_bindings, auto_unbox = TRUE)
   rword_refresh_text_json(
     norm_path,
-    output_path,
+    out_norm,
     as.character(updates_json)
   )
 }
 
 #' Surgically refresh a bound `<w:sdt>` table control from an updated tabular object
 #'
-#' Converts `df` via [as_rword_table()] (supporting `data.frame`, `tibble`,
-#' `gt`, `flextable`, and `knitr::kable`) and surgically updates the matched
-#' Content Control in `path`.
+#' Converts `data` via [as_rword_table()] (supporting `data.frame`, `tibble`,
+#' `gt`, `flextable`, and `knitr::kable`) with `tidyselect` column selection and
+#' renaming on data frames, and surgically updates the matched Content Control in
+#' `path`. For backward compatibility, callers may also supply `df = ...` via `...`.
 #'
 #' @param path Path to an existing `.docx` file.
-#' @param binding_id Binding identifier used when creating the table with `rword_add_bound_table()`.
-#' @param df Updated tabular object (`data.frame`, `tbl_df`, `gt_tbl`,
+#' @param binding_id Binding identifier used when creating the table with
+#'   `rword_add_bound_table()`.
+#' @param data Updated tabular object (`data.frame`, `tbl_df`, `gt_tbl`,
 #'   `flextable`, `knitr_kable`, or coercible object).
+#' @param cols `<tidy-select>` Columns to include (and optionally rename) for
+#'   `data.frame` / `tbl_df` / coercible objects. Defaults to `everything()`.
 #' @param output_path Destination `.docx` path (defaults to updating `path` in-place).
 #' @param na_string String used to replace `NA` values (default `""`).
+#' @param max_rows Positive integer row-guard parameter (default `1000L`).
+#'   Enforced via SQL/DuckDB `LIMIT` pushdown for `tbl_lazy` and `duckplyr_df`
+#'   inputs with a truncation warning when exceeded; in-memory data frames are
+#'   not truncated.
 #' @param ... Additional arguments passed to [as_rword_table()].
 #' @return Integer count of matched table controls refreshed.
 #' @export
-rword_refresh_table <- function(path, binding_id, df, output_path = path, na_string = "", ...) {
-  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
-    stop("`path` must point to an existing `.docx` file.", call. = FALSE)
+rword_refresh_table <- function(
+  path,
+  binding_id,
+  data,
+  cols = tidyselect::everything(),
+  output_path = path,
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  if (missing(data)) {
+    dots <- rlang::list2(...)
+    if (!"df" %in% names(dots)) {
+      cli::cli_abort("{.arg data} must be provided.")
+    }
+    df_val <- dots$df
+    dots$df <- NULL
+    return(rlang::inject(rword_refresh_table(
+      path = path,
+      binding_id = binding_id,
+      data = df_val,
+      cols = !!rlang::enquo(cols),
+      output_path = output_path,
+      na_string = na_string,
+      max_rows = max_rows,
+      !!!dots
+    )))
   }
-  if (!is.character(output_path) || length(output_path) != 1L || is.na(output_path) || !nzchar(output_path)) {
-    stop("`output_path` must be a non-empty scalar character file path.", call. = FALSE)
+
+  norm_path <- .check_existing_file(path)
+  .check_scalar_chr(output_path, allow_empty = FALSE, allow_blank = FALSE)
+  bid <- .check_scalar_chr(binding_id, allow_empty = FALSE, allow_blank = FALSE)
+  .validate_max_rows(max_rows)
+
+  spec <- if (inherits(data, c("gt_tbl", "flextable", "knitr_kable"))) {
+    as_rword_table(data, na_string = na_string, ...)
+  } else if (inherits(data, c("tbl_lazy", "duckplyr_df"))) {
+    materialized <- .materialize_for_word(data, cols_quo = rlang::enquo(cols), max_rows = max_rows)
+    as_rword_table(materialized, na_string = na_string, ...)
+  } else {
+    selected <- .select_df_columns(data, rlang::enquo(cols))
+    as_rword_table(selected, na_string = na_string, ...)
   }
-  bid <- .scalar_chr(binding_id, na_string = "")
-  if (!nzchar(bid)) {
-    stop("`binding_id` must be a non-empty scalar string.", call. = FALSE)
-  }
-  spec <- as_rword_table(df, na_string = na_string, ...)
+
   rword_refresh_table_spec_json(
-    normalizePath(path, winslash = "/", mustWork = TRUE),
-    output_path,
+    norm_path,
+    as.character(fs::path_norm(output_path)),
     bid,
     .table_spec_to_json(spec)
   )
@@ -165,19 +242,14 @@ rword_refresh_plot <- function(
   dpi = 300,
   format = c("png", "svg")
 ) {
-  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
-    stop("`path` must point to an existing `.docx` file.", call. = FALSE)
-  }
+  norm_path <- .check_existing_file(path)
   if (is.null(image_path)) {
-    stop("`image_path` must be an existing image file path or a plot object.", call. = FALSE)
+    cli::cli_abort("{.arg image_path} must be an existing image file path or a plot object.")
   }
   if (is.character(image_path)) {
-    if (length(image_path) != 1L || is.na(image_path) || !nzchar(image_path) || !file.exists(image_path)) {
-      stop("`image_path` must point to an existing image file.", call. = FALSE)
-    }
-    resolved_image_path <- normalizePath(image_path, winslash = "/", mustWork = TRUE)
+    resolved_image_path <- .check_existing_file(image_path)
   } else {
-    format <- match.arg(format)
+    format <- rlang::arg_match(format)
     rendered <- .render_plot_to_file(
       plot = image_path,
       width_in = width_in,
@@ -185,25 +257,20 @@ rword_refresh_plot <- function(
       dpi = dpi,
       format = format
     )
-    on.exit({
-      if (isTRUE(rendered$temporary) && file.exists(rendered$path)) {
-        unlink(rendered$path, force = TRUE)
+    withr::defer({
+      if (isTRUE(rendered$temporary) && fs::file_exists(rendered$path)) {
+        fs::file_delete(rendered$path)
       }
-    }, add = TRUE)
-    resolved_image_path <- normalizePath(rendered$path, winslash = "/", mustWork = TRUE)
+    })
+    resolved_image_path <- as.character(fs::path_abs(rendered$path))
   }
-  if (!is.character(output_path) || length(output_path) != 1L || is.na(output_path) || !nzchar(output_path)) {
-    stop("`output_path` must be a non-empty scalar character file path.", call. = FALSE)
-  }
-  bid <- .scalar_chr(binding_id, na_string = "")
-  if (!nzchar(bid)) {
-    stop("`binding_id` must be a non-empty scalar string.", call. = FALSE)
-  }
+  .check_scalar_chr(output_path, allow_empty = FALSE, allow_blank = FALSE)
+  bid <- .check_scalar_chr(binding_id, allow_empty = FALSE, allow_blank = FALSE)
   if (!is.numeric(width_in) || length(width_in) != 1L || !is.finite(width_in) || width_in <= 0) {
-    stop("`width_in` must be a finite positive number.", call. = FALSE)
+    cli::cli_abort("{.arg width_in} must be a finite positive number.")
   }
   if (!is.numeric(height_in) || length(height_in) != 1L || !is.finite(height_in) || height_in <= 0) {
-    stop("`height_in` must be a finite positive number.", call. = FALSE)
+    cli::cli_abort("{.arg height_in} must be a finite positive number.")
   }
   width_emu <- as.numeric(width_in)[[1L]] * 914400
   height_emu <- as.numeric(height_in)[[1L]] * 914400
@@ -211,8 +278,8 @@ rword_refresh_plot <- function(
   alt <- .scalar_chr(alt_text, na_string = al)
 
   rword_refresh_plot_file(
-    normalizePath(path, winslash = "/", mustWork = TRUE),
-    output_path,
+    norm_path,
+    as.character(fs::path_norm(output_path)),
     bid,
     al,
     resolved_image_path,
@@ -222,22 +289,30 @@ rword_refresh_plot <- function(
   )
 }
 
-#' Perform a surgical `<w:sdt>` mail merge across rows of a `data.frame`
+#' Perform a surgical `<w:sdt>` mail merge (including out-of-core DuckDB streaming)
 #'
-#' For each row of `data_df`, clones `template_docx`, surgically refreshes
-#' `<w:sdt>` bindings matching column names via `rword_refresh()`, and optionally
-#' exports each merged `.docx` to `.pdf` using `wordcraft-cli`.
+#' For each row of `data_df` (or `data`), clones `template_docx`, surgically
+#' refreshes `<w:sdt>` bindings matching selected column names via
+#' [rword_refresh()], and optionally exports each merged `.docx` to `.pdf`
+#' using `wordcraft-cli`. For `tbl_lazy` (`dbplyr`/DuckDB) and `DBIResult`
+#' inputs, rows are streamed out-of-core in chunks via `DBI::dbFetch()`.
 #'
 #' @param template_docx Path to the template `.docx` file containing `<w:sdt>` bindings.
-#' @param data_df A `data.frame` whose columns correspond to `<w:sdt>` binding IDs.
+#' @param data_df A `data.frame`, `tibble`, `duckplyr_df`, `tbl_lazy`, or `DBIResult`
+#'   whose selected columns correspond to `<w:sdt>` binding IDs.
 #' @param output_dir Directory where merged output files are written (created if needed).
 #' @param format Output format: `"docx"` (default) or `"pdf"`.
-#' @param filename_col Optional column name in `data_df` used to derive per-row output
-#'   filenames (sanitized against `[^A-Za-z0-9._-]`, falling back to `prefix` + row index).
+#' @param filename_col Optional column name supplying per-row output filenames
+#'   (sanitized against `[^A-Za-z0-9._-]`, falling back to `prefix` + row index).
 #' @param prefix Filename prefix used when `filename_col` is `NULL` or sanitizes to empty
 #'   (default `"merged_"`).
 #' @param na_string String used to replace `NA` cells (default `""`).
-#' @return A `data.frame` with columns `row`, `docx_path`, `output_path`, and `matched_bindings`.
+#' @param cols `<tidy-select>` Columns mapped to `<w:sdt>` binding IDs. Defaults
+#'   to `everything()`.
+#' @param batch_size Positive integer number of rows fetched per DuckDB/DBI batch
+#'   when streaming out-of-core (default `500L`).
+#' @param data Optional alias for `data_df` used when `data_df` is omitted.
+#' @return A `tibble` with columns `row`, `docx_path`, `output_path`, and `matched_bindings`.
 #' @export
 rword_mail_merge <- function(
   template_docx,
@@ -246,93 +321,196 @@ rword_mail_merge <- function(
   format = c("docx", "pdf"),
   filename_col = NULL,
   prefix = "merged_",
-  na_string = ""
+  na_string = "",
+  cols = tidyselect::everything(),
+  batch_size = 500L,
+  data = NULL
 ) {
-  format <- match.arg(format)
-  if (!is.character(template_docx) || length(template_docx) != 1L || is.na(template_docx) ||
-      !nzchar(template_docx) || !file.exists(template_docx)) {
-    stop("`template_docx` must point to an existing `.docx` file.", call. = FALSE)
-  }
-  if (!is.character(output_dir) || length(output_dir) != 1L || is.na(output_dir) || !nzchar(output_dir)) {
-    stop("`output_dir` must be a non-empty scalar directory path.", call. = FALSE)
-  }
-  if (is.null(data_df)) {
-    stop("`data_df` must be a data.frame or coercible tabular object.", call. = FALSE)
-  }
-  data_df <- as.data.frame(data_df, stringsAsFactors = FALSE)
-  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+  format <- rlang::arg_match(format)
+  norm_template <- .check_existing_file(template_docx)
+  .check_scalar_chr(output_dir, allow_empty = FALSE, allow_blank = FALSE)
+  call <- rlang::current_env()
 
-  n <- nrow(data_df)
-  if (n == 0L) {
-    return(data.frame(
+  data_src <- if (missing(data_df)) data else data_df
+  if (is.null(data_src)) {
+    cli::cli_abort(
+      "{.arg data_df} must be a {.cls data.frame}, {.cls tbl_lazy}, {.cls duckplyr_df}, or {.cls DBIResult}.",
+      call = call
+    )
+  }
+
+  batch_size_int <- tryCatch(
+    vctrs::vec_cast(batch_size, integer(), x_arg = "batch_size", call = call),
+    error = function(e) {
+      cli::cli_abort(
+        "{.arg batch_size} must be a positive scalar integer (>= 1).",
+        parent = e,
+        call = call
+      )
+    }
+  )
+  if (length(batch_size_int) != 1L || is.na(batch_size_int) || batch_size_int < 1L) {
+    cli::cli_abort("{.arg batch_size} must be a positive scalar integer (>= 1).", call = call)
+  }
+
+  na_fallback <- .scalar_chr(na_string, na_string = "", call = call)
+  prefix_str <- .scalar_chr(prefix, na_string = "merged_", call = call)
+
+  if (!is.null(filename_col)) {
+    filename_col <- .scalar_chr(filename_col, na_string = "", call = call)
+    if (!nzchar(filename_col)) {
+      cli::cli_abort("{.arg filename_col} must name an existing column in {.arg data_df}.", call = call)
+    }
+  }
+
+  fs::dir_create(output_dir)
+  cols_quo <- rlang::enquo(cols)
+
+  empty_result <- function() {
+    tibble::tibble(
       row = integer(),
       docx_path = character(),
       output_path = character(),
-      matched_bindings = integer(),
-      stringsAsFactors = FALSE
-    ))
+      matched_bindings = integer()
+    )
   }
 
-  na_fallback <- .scalar_chr(na_string, na_string = "")
-  prefix_str <- .scalar_chr(prefix, na_string = "merged_")
-  norm_template <- normalizePath(template_docx, winslash = "/", mustWork = TRUE)
-
-  if (!is.null(filename_col)) {
-    filename_col <- .scalar_chr(filename_col, na_string = "")
-    if (!nzchar(filename_col) || !(filename_col %in% colnames(data_df))) {
-      stop("`filename_col` must name an existing column in `data_df`.", call. = FALSE)
+  process_chunk <- function(chunk_df, start_idx) {
+    n_chunk <- nrow(chunk_df)
+    if (n_chunk == 0L) {
+      return(empty_result())
     }
-  }
+    if (!is.null(filename_col) && !(filename_col %in% colnames(chunk_df))) {
+      cli::cli_abort("{.arg filename_col} must name an existing column in {.arg data_df}.", call = call)
+    }
 
-  col_names <- colnames(data_df)
-  if (is.null(col_names)) {
-    col_names <- paste0("V", seq_len(ncol(data_df)))
-  }
-  coerced_cols <- lapply(data_df, .coerce_vec_chr, na_string = na_fallback)
-  names(coerced_cols) <- col_names
+    loc <- tidyselect::eval_select(cols_quo, data = chunk_df, error_call = call)
+    if (ncol(chunk_df) > 0L && length(loc) == 0L) {
+      cli::cli_abort("Column selection {.arg cols} must match at least one column.", call = call)
+    }
 
-  docx_paths <- character(n)
-  out_paths <- character(n)
-  matched_counts <- integer(n)
+    selected <- if (length(loc) > 0L) {
+      rlang::set_names(chunk_df[loc], names(loc))
+    } else {
+      chunk_df
+    }
+    col_names <- colnames(selected)
+    if (is.null(col_names)) {
+      col_names <- paste0("V", seq_len(ncol(selected)))
+    }
+    coerced_cols <- lapply(selected, .coerce_vec_chr, na_string = na_fallback)
+    names(coerced_cols) <- col_names
 
-  for (i in seq_len(n)) {
-    if (!is.null(filename_col)) {
-      raw_stem <- coerced_cols[[filename_col]][[i]]
-      stem <- gsub("[^A-Za-z0-9._-]", "_", raw_stem)
-      stem <- gsub("^[_.-]+|[_.-]+$", "", stem)
-      if (!nzchar(stem)) {
-        stem <- sprintf("%s%04d", prefix_str, i)
+    stem_vec <- if (!is.null(filename_col)) {
+      .coerce_vec_chr(chunk_df[[filename_col]], na_string = na_fallback)
+    } else {
+      NULL
+    }
+
+    docx_paths <- character(n_chunk)
+    out_paths <- character(n_chunk)
+    matched_counts <- integer(n_chunk)
+
+    for (i in seq_len(n_chunk)) {
+      row_idx <- start_idx + i - 1L
+      if (!is.null(stem_vec)) {
+        raw_stem <- stem_vec[[i]]
+        stem <- gsub("[^A-Za-z0-9._-]", "_", raw_stem)
+        stem <- gsub("^[_.-]+|[_.-]+$", "", stem)
+        if (!nzchar(stem)) {
+          stem <- as.character(glue::glue("{prefix_str}{sprintf('%04d', row_idx)}"))
+        }
+      } else {
+        stem <- as.character(glue::glue("{prefix_str}{sprintf('%04d', row_idx)}"))
       }
-    } else {
-      stem <- sprintf("%s%04d", prefix_str, i)
+
+      row_docx <- as.character(fs::path(output_dir, glue::glue("{stem}.docx")))
+      row_bindings <- lapply(coerced_cols, function(col) col[[i]])
+      matched <- if (length(row_bindings) > 0L) {
+        rword_refresh(norm_template, row_bindings, output_path = row_docx, na_string = na_fallback)
+      } else {
+        fs::file_copy(norm_template, row_docx, overwrite = TRUE)
+        0L
+      }
+
+      out_path <- row_docx
+      if (identical(format, "pdf")) {
+        row_pdf <- as.character(fs::path(output_dir, glue::glue("{stem}.pdf")))
+        wordcraft_cli_export_pdf(row_docx, row_pdf, "standard")
+        out_path <- row_pdf
+      }
+
+      docx_paths[[i]] <- row_docx
+      out_paths[[i]] <- out_path
+      matched_counts[[i]] <- as.integer(matched)
     }
 
-    row_docx <- file.path(output_dir, paste0(stem, ".docx"))
-    row_bindings <- lapply(coerced_cols, function(col) col[[i]])
-    matched <- if (length(row_bindings) > 0L) {
-      rword_refresh(norm_template, row_bindings, output_path = row_docx, na_string = na_fallback)
-    } else {
-      file.copy(norm_template, row_docx, overwrite = TRUE)
-      0L
-    }
-
-    out_path <- row_docx
-    if (identical(format, "pdf")) {
-      row_pdf <- file.path(output_dir, paste0(stem, ".pdf"))
-      wordcraft_cli_export_pdf(row_docx, row_pdf, "standard")
-      out_path <- row_pdf
-    }
-
-    docx_paths[[i]] <- row_docx
-    out_paths[[i]] <- out_path
-    matched_counts[[i]] <- as.integer(matched)
+    tibble::tibble(
+      row = seq.int(start_idx, length.out = n_chunk),
+      docx_path = docx_paths,
+      output_path = out_paths,
+      matched_bindings = matched_counts
+    )
   }
 
-  data.frame(
-    row = seq_len(n),
-    docx_path = docx_paths,
-    output_path = out_paths,
-    matched_bindings = matched_counts,
-    stringsAsFactors = FALSE
-  )
+  stream_dbi_result <- function(res) {
+    logs <- list()
+    row_cursor <- 1L
+    repeat {
+      chunk <- DBI::dbFetch(res, n = batch_size_int)
+      if (nrow(chunk) == 0L) {
+        break
+      }
+      logs[[length(logs) + 1L]] <- process_chunk(tibble::as_tibble(chunk), row_cursor)
+      row_cursor <- row_cursor + nrow(chunk)
+    }
+    if (length(logs) == 0L) {
+      return(empty_result())
+    }
+    rlang::exec(vctrs::vec_rbind, !!!logs)
+  }
+
+  if (inherits(data_src, "tbl_lazy")) {
+    rlang::check_installed(
+      c("DBI", "dbplyr"),
+      reason = "to stream mail merge batches from a lazy database table.",
+      call = call
+    )
+    con <- dbplyr::remote_con(data_src)
+    sql <- as.character(dbplyr::sql_render(data_src))
+    res <- DBI::dbSendQuery(con, sql)
+    withr::defer(DBI::dbClearResult(res))
+    return(stream_dbi_result(res))
+  }
+
+  if (inherits(data_src, "DBIResult")) {
+    rlang::check_installed(
+      "DBI",
+      reason = "to stream mail merge batches from a DBI result set.",
+      call = call
+    )
+    return(stream_dbi_result(data_src))
+  }
+
+  if (inherits(data_src, "duckplyr_df")) {
+    rlang::check_installed("dplyr", reason = "to materialize duckplyr_df for mail merge.", call = call)
+    data_src <- dplyr::collect(data_src)
+  }
+
+  tbl <- if (is.data.frame(data_src)) {
+    tibble::as_tibble(data_src)
+  } else {
+    tryCatch(
+      tibble::as_tibble(as.data.frame(data_src, stringsAsFactors = FALSE)),
+      error = function(e) {
+        cli::cli_abort(
+          "{.arg data_df} must be a {.cls data.frame} or coercible tabular object.",
+          parent = e,
+          call = call
+        )
+      }
+    )
+  }
+
+  process_chunk(tbl, 1L)
 }

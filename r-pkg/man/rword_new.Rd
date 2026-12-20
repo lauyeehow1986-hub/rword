@@ -2,7 +2,7 @@
 % Please edit documentation in R/rword.R
 \name{rword_new}
 \alias{rword_new}
-\title{Create a new empty Word document (headless Rust engine)}
+\title{Create a new empty Word document (copy-on-modify Rust engine)}
 \usage{
 rword_new()
 }
@@ -10,5 +10,7 @@ rword_new()
 An \code{rword_doc} (\code{RwordDoc}) external pointer backed by \code{rword-ooxml}.
 }
 \description{
-Create a new empty Word document (headless Rust engine)
+Returns an immutable copy-on-write \code{rword_doc} (\code{RwordDoc}) handle backed by
+Rust \verb{Arc<Document>}. Branching a document (\verb{draft_b <- base |> ...}) leaves
+\code{base} unchanged, matching tidyverse / R copy-on-modify semantics.
 }

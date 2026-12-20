@@ -10,7 +10,8 @@ rword_read_docx(path)
 \item{path}{Path to an existing \code{.docx} file.}
 }
 \value{
-An \code{rword_doc} (\code{RwordDoc}) object retaining untouched OPC parts for round-tripping.
+An \code{rword_doc} (\code{RwordDoc}) object retaining untouched OPC parts for
+round-tripping.
 }
 \description{
 Read an existing \code{.docx} file losslessly

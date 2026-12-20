@@ -7,10 +7,11 @@
 rword_stats(doc)
 }
 \arguments{
-\item{doc}{An \code{rword_doc} object.}
+\item{doc}{An \code{rword_doc} (\code{RwordDoc}) object.}
 }
 \value{
-Named list with \code{paragraphs}, \code{tables}, \code{bindings}, \code{words}, and \code{pages}.
+A one-row \code{tibble} with \code{paragraphs}, \code{tables}, \code{bindings}, \code{words},
+and \code{pages}.
 }
 \description{
 Inspect document statistics, bound controls, and estimated page count

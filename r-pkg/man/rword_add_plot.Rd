@@ -17,7 +17,7 @@ rword_add_plot(
 )
 }
 \arguments{
-\item{doc}{An \code{RwordDoc} object.}
+\item{doc}{An \code{rword_doc} (\code{RwordDoc}) object.}
 
 \item{binding_id}{Unique binding identifier (e.g. \code{"fig_survival_km"}).}
 
@@ -37,12 +37,13 @@ file path, or \code{NULL} to insert a placeholder caption only.}
 \item{alt_text}{Alternative text description stored on the embedded image.}
 }
 \value{
-Invisibly returns \code{doc} for pipe chaining (\verb{|>}).
+A new \code{rword_doc} (\code{RwordDoc}) object (copy-on-modify).
 }
 \description{
 Renders \code{plot} at print DPI (preferring \code{ragg::agg_png} for PNG and
 \code{svglite::svglite} for SVG when installed), converts physical dimensions to
 exact integer EMUs (\code{round(inches * 914400)}), and embeds the DrawingML image
-inside a tagged Content Control (\verb{rword:binding:<binding_id>}). When \code{plot}
-is \code{NULL}, inserts a bound placeholder text caption for AST-only workflows.
+inside a tagged Content Control (\verb{rword:binding:<binding_id>}) using
+copy-on-modify semantics. When \code{plot} is \code{NULL}, inserts a bound placeholder
+text caption for AST-only workflows.
 }

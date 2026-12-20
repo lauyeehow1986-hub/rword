@@ -1,3 +1,37 @@
+# rword 0.5.0
+
+* **Copy-on-Modify `Arc<Document>` Semantics**: `RwordDoc` in `r-pkg/src/rust`
+  now stores `Arc<Document>` + `Option<Arc<OpcPackage>>` and mutates via
+  `Arc::make_mut()`, so every `rword_add_*()` builder returns an independent
+  document handle while leaving prior handles untouched for safe pipeline
+  branching.
+* **Tidyverse API Standardization**: Migrated exported R functions to structured
+  `cli::cli_abort(..., call = rlang::caller_env())` errors, `rlang::arg_match()`,
+  `rlang::check_installed()`, `tidyselect::eval_select()` column selection
+  (`cols`), `fs` path handling, `withr` resource cleanup, and `tibble::as_tibble()`
+  tabular return values.
+* **DuckDB, `dbplyr` & `duckplyr` SQL Pushdown**: Added S3 methods
+  `rword_add_table.tbl_lazy`, `rword_add_table.duckplyr_df`,
+  `rword_add_bound_table.tbl_lazy`, and `rword_add_bound_table.duckplyr_df`
+  (plus `rword_refresh_table()` support) with SQL `LIMIT` (`max_rows + 1L`)
+  pushdown and informative truncation warnings.
+* **Zero-Copy `nanoarrow` Corpus Analytics (`rword_corpus_db()`)**: Added
+  `rword_corpus_db()` to run parallel Rust `rayon` corpus scans and load
+  results into DuckDB via `nanoarrow::as_nanoarrow_array_stream()` +
+  `DBI::dbWriteTableArrow()` (with clean `DBI::dbWriteTable()` and
+  `duckdb::duckdb_register()` fallbacks and optional persistent `.duckdb`
+  storage).
+* **Out-of-Core Streaming Mail Merge (`rword_mail_merge()`)**: Upgraded
+  `rword_mail_merge()` to stream `tbl_lazy` and `DBIResult` inputs out-of-core
+  in `batch_size` chunks via `DBI::dbSendQuery()` + `DBI::dbFetch()`, alongside
+  `duckplyr_df` and `tidyselect` `cols` projection.
+* **`rword Studio` 2.0 (`rword_gui()`)**: Added a Global Environment `ggplot`
+  picker in the Chart Image Manager, an optional Corpus DuckDB Explorer panel
+  when `duckdb` is installed, and copy-on-modify authoring callbacks.
+* **Vignette & Rust MSRV `1.88.0` CI**: Added the new
+  `tidyverse-duckdb-workflows` vignette and a dedicated Rust MSRV `1.88.0`
+  verification lane in GitHub Actions CI.
+
 # rword 0.4.0
 
 Initial CRAN release of `rword`, a pure-Rust, Microsoft Office-independent

@@ -256,3 +256,27 @@ test_that("rword_add_table, rword_add_bound_table, and rword_refresh_table emit 
   expect_match(doc_xml, "<w:sdt\\b")
   expect_match(doc_xml, "48%")
 })
+
+test_that("rword_add_table, rword_add_bound_table, and rword_refresh_table support legacy df = argument", {
+  out_docx <- tempfile(fileext = ".docx")
+  on.exit(unlink(out_docx), add = TRUE)
+
+  df1 <- data.frame(arm = c("A", "B"), n = c(10L, 12L), stringsAsFactors = FALSE)
+  df2 <- data.frame(arm = c("A", "B"), n = c(15L, 18L), stringsAsFactors = FALSE)
+
+  doc <- rword_new() |>
+    rword_add_table(df = df1) |>
+    rword_add_bound_table("tbl_legacy", df = df1, alias = "Legacy Table")
+
+  st <- rword_stats(doc)
+  expect_equal(st$tables, 2L)
+  expect_equal(st$bindings, 1L)
+
+  rword_save(doc, out_docx)
+  matched <- rword_refresh_table(out_docx, "tbl_legacy", df = df2)
+  expect_equal(matched, 1L)
+
+  doc_xml <- .read_table_doc_xml(out_docx)
+  expect_match(doc_xml, "15")
+  expect_match(doc_xml, "18")
+})

@@ -2,22 +2,22 @@
 % Please edit documentation in R/rword.R
 \name{rword_add_paragraph}
 \alias{rword_add_paragraph}
-\title{Append a styled paragraph}
+\title{Append a styled paragraph (copy-on-modify)}
 \usage{
 rword_add_paragraph(doc, text, bold = FALSE, italic = FALSE)
 }
 \arguments{
-\item{doc}{An \code{rword_doc} object.}
+\item{doc}{An \code{rword_doc} (\code{RwordDoc}) object.}
 
-\item{text}{Paragraph text.}
+\item{text}{Paragraph text (\code{NA} or empty values are coerced to \code{""}).}
 
-\item{bold}{Logical; bold run styling.}
+\item{bold}{Logical scalar; bold run styling.}
 
-\item{italic}{Logical; italic run styling.}
+\item{italic}{Logical scalar; italic run styling.}
 }
 \value{
-Invisibly returns \code{doc} for pipe chaining (\verb{|>}).
+A new \code{rword_doc} (\code{RwordDoc}) object with the paragraph appended.
 }
 \description{
-Append a styled paragraph
+Append a styled paragraph (copy-on-modify)
 }

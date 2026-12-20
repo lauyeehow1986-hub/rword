@@ -249,7 +249,7 @@ test_that("rword_refresh_plot() accepts plot objects, rword_remove_binding_docx(
   # 2. Studio testServer: replace chart via upload, then run companion script, then remove chart
   writeLines(c(
     "doc <- rword_read_docx(rword_docx_path)",
-    'rword_add_paragraph(doc, "Executed script update marker.")',
+    'doc <- rword_add_paragraph(doc, "Executed script update marker.")',
     "rword_save(doc, rword_docx_path)"
   ), tmp_script)
 
@@ -283,5 +283,200 @@ test_that("rword_refresh_plot() accepts plot objects, rword_remove_binding_docx(
     snap_after_remove <- jsonlite::fromJSON(rword:::rword_gui_snapshot_json(tmp_docx), simplifyVector = FALSE)
     expect_equal(length(snap_after_remove$bindings), 0L)
     expect_match(rword_render_html(tmp_docx, FALSE), "Chart Document", fixed = TRUE)
+  })
+})
+
+test_that("rword_gui() authoring callbacks persist headings, paragraphs, stats, and plots via copy-on-modify", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("htmltools")
+
+  tmp_docx <- tempfile(fileext = ".docx")
+  tmp_png <- tempfile(fileext = ".png")
+  on.exit(unlink(c(tmp_docx, tmp_png), force = TRUE), add = TRUE)
+
+  grDevices::png(tmp_png, width = 320, height = 240, res = 96)
+  plot(1:4, (1:4)^2, main = "Authored Plot")
+  grDevices::dev.off()
+
+  rword_new() |>
+    rword_add_paragraph("Initial baseline prose.") |>
+    rword_save(tmp_docx)
+
+  app <- rword_gui(path = tmp_docx, launch.browser = FALSE)
+  suppressPackageStartupMessages(suppressWarnings(require("shiny", quietly = TRUE)))
+  shiny::testServer(app, {
+    session$setInputs(
+      heading_text = "Authored Results Section",
+      heading_level = 2L,
+      add_heading_btn = 1L
+    )
+    session$setInputs(
+      para_text = "Authored bold narrative paragraph.",
+      para_bold = TRUE,
+      para_italic = FALSE,
+      add_para_btn = 1L
+    )
+    session$setInputs(
+      stat_binding_id = "authored_hr",
+      stat_alias = "Authored HR",
+      stat_text = "HR = 0.65 (95% CI 0.50-0.84)",
+      add_stat_btn = 1L
+    )
+    session$setInputs(
+      new_plot_binding_id = "authored_fig",
+      new_plot_alias = "Authored Figure",
+      new_plot_upload = data.frame(name = "authored.png", datapath = tmp_png, stringsAsFactors = FALSE),
+      new_plot_width = 5,
+      new_plot_height = 3.5,
+      add_plot_btn = 1L
+    )
+  })
+
+  reloaded <- rword_read_docx(tmp_docx)
+  st <- rword_stats(reloaded)
+  expect_true(st$paragraphs >= 4L)
+  expect_equal(st$bindings, 2L)
+
+  rendered <- rword_render_html(tmp_docx, FALSE)
+  expect_match(rendered, "Authored Results Section", fixed = TRUE)
+  expect_match(rendered, "Authored bold narrative paragraph.", fixed = TRUE)
+  expect_match(rendered, "HR = 0.65 (95% CI 0.50-0.84)", fixed = TRUE)
+  expect_match(rendered, "data:image/png;base64,", fixed = TRUE)
+
+  entries <- utils::unzip(tmp_docx, list = TRUE)$Name
+  expect_true(any(grepl("^word/media/", entries)))
+})
+
+test_that(".list_env_ggplot_names() and .resolve_env_ggplot() discover plots safely and skip active bindings", {
+  test_env <- new.env(parent = emptyenv())
+  test_env$z_plot <- structure(list(), class = c("gg", "ggplot"))
+  test_env$a_plot <- structure(list(), class = "ggplot")
+  test_env$.hidden_plot <- structure(list(), class = c("gg", "ggplot"))
+  test_env$not_a_plot <- data.frame(x = 1:3)
+  test_env$num_val <- 42
+
+  active_called <- FALSE
+  makeActiveBinding("active_trap", function() {
+    active_called <<- TRUE
+    stop("active binding should not be evaluated")
+  }, test_env)
+
+  found <- rword:::.list_env_ggplot_names(test_env)
+  expect_identical(found, c("a_plot", "z_plot"))
+  expect_false(active_called)
+
+  expect_identical(rword:::.list_env_ggplot_names(new.env(parent = emptyenv())), character(0L))
+  expect_identical(rword:::.list_env_ggplot_names(NULL), character(0L))
+
+  resolved <- rword:::.resolve_env_ggplot("a_plot", envir = test_env)
+  expect_s3_class(resolved, "ggplot")
+
+  expect_error(rword:::.resolve_env_ggplot("", envir = test_env))
+  expect_error(rword:::.resolve_env_ggplot("   ", envir = test_env))
+  expect_error(rword:::.resolve_env_ggplot(NA_character_, envir = test_env))
+  expect_error(rword:::.resolve_env_ggplot("missing_obj", envir = test_env))
+  expect_error(rword:::.resolve_env_ggplot("not_a_plot", envir = test_env))
+  expect_error(rword:::.resolve_env_ggplot("active_trap", envir = test_env))
+  expect_false(active_called)
+})
+
+test_that(".swap_plot_from_env() and Studio GlobalEnv ggplot picker swap charts cleanly", {
+  skip_if_not_installed("ggplot2")
+
+  tmp_docx <- tempfile(fileext = ".docx")
+  tmp_png <- tempfile(fileext = ".png")
+  on.exit(unlink(c(tmp_docx, tmp_png), force = TRUE), add = TRUE)
+
+  grDevices::png(tmp_png, width = 320, height = 240, res = 96)
+  plot(1:3, 1:3, main = "Baseline PNG")
+  grDevices::dev.off()
+
+  rword_new() |>
+    rword_add_heading("GlobalEnv Chart Swap", level = 1L) |>
+    rword_add_paragraph("Surrounding prose remains intact.") |>
+    rword_add_plot("fig_km", tmp_png, width_in = 5, height_in = 3.5, dpi = 96, alias = "KM Chart") |>
+    rword_save(tmp_docx)
+
+  test_env <- new.env(parent = emptyenv())
+  test_env$p_alpha <- ggplot2::ggplot(mtcars, ggplot2::aes(x = wt, y = mpg)) +
+    ggplot2::geom_point(color = "steelblue") +
+    ggplot2::labs(title = "Alpha Plot")
+  test_env$other_df <- mtcars
+
+  html_before <- rword_render_html(tmp_docx, FALSE)
+  matched <- rword:::.swap_plot_from_env(
+    tmp_docx,
+    binding_id = "fig_km",
+    plot_name = "p_alpha",
+    width_in = NA_real_,
+    height_in = -1,
+    dpi = 96,
+    envir = test_env
+  )
+  expect_identical(matched, 1L)
+
+  html_after_helper <- rword_render_html(tmp_docx, FALSE)
+  expect_false(identical(html_before, html_after_helper))
+  expect_match(html_after_helper, "Surrounding prose remains intact.", fixed = TRUE)
+  expect_match(html_after_helper, "data:image/png;base64,", fixed = TRUE)
+
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("htmltools")
+
+  suppressPackageStartupMessages(suppressWarnings(require("shiny", quietly = TRUE)))
+  app <- shiny::shinyApp(
+    ui = rword:::.build_gui_ui(tmp_docx, NULL),
+    server = rword:::.build_gui_server(tmp_docx, NULL, plot_env = test_env)
+  )
+
+  shiny::testServer(app, {
+    pm_html <- as.character(output$plot_manager$html)
+    expect_match(pm_html, "plot_mgr_env_obj", fixed = TRUE)
+    expect_match(pm_html, "refresh_env_plots_btn", fixed = TRUE)
+    expect_match(pm_html, "swap_env_plot_btn", fixed = TRUE)
+    expect_match(pm_html, "p_alpha", fixed = TRUE)
+
+    test_env$p_beta <- ggplot2::ggplot(mtcars, ggplot2::aes(x = hp, y = mpg)) +
+      ggplot2::geom_point(color = "firebrick") +
+      ggplot2::labs(title = "Beta Plot")
+
+    rev_before <- doc_rev()
+    session$setInputs(
+      plot_mgr_binding_id = "fig_km",
+      plot_mgr_env_obj = "p_alpha",
+      plot_mgr_width = 5,
+      plot_mgr_height = 3.5,
+      refresh_env_plots_btn = 1L
+    )
+    pm_refreshed <- as.character(output$plot_manager$html)
+    expect_match(pm_refreshed, "p_beta", fixed = TRUE)
+    expect_match(pm_refreshed, '<option value="p_alpha" selected', fixed = TRUE)
+
+    session$setInputs(
+      plot_mgr_binding_id = "fig_km",
+      plot_mgr_env_obj = "p_beta",
+      plot_mgr_width = 5,
+      plot_mgr_height = 3.5,
+      swap_env_plot_btn = 1L
+    )
+    expect_equal(doc_rev(), rev_before + 1L)
+    html_after_swap <- rword_render_html(tmp_docx, FALSE)
+    expect_false(identical(html_after_helper, html_after_swap))
+    expect_match(html_after_swap, "Surrounding prose remains intact.", fixed = TRUE)
+  })
+
+  empty_env <- new.env(parent = emptyenv())
+  app_empty <- shiny::shinyApp(
+    ui = rword:::.build_gui_ui(tmp_docx, NULL),
+    server = rword:::.build_gui_server(tmp_docx, NULL, plot_env = empty_env)
+  )
+  shiny::testServer(app_empty, {
+    pm_empty <- as.character(output$plot_manager$html)
+    expect_match(pm_empty, "(No ggplot objects in GlobalEnv)", fixed = TRUE)
+    expect_no_error(session$setInputs(
+      plot_mgr_binding_id = "fig_km",
+      plot_mgr_env_obj = "",
+      swap_env_plot_btn = 1L
+    ))
   })
 })

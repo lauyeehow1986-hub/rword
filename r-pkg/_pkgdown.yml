@@ -16,6 +16,7 @@ articles:
   - title: Guides & Benchmarks
     contents:
       - rword-workflow
+      - tidyverse-duckdb-workflows
       - benchmarks
 
 reference:
@@ -45,11 +46,12 @@ reference:
       - print.rword_table_spec
 
   - title: Track Changes, Diffing & Corpus Analytics
-    desc: Generate native redlined diffs, pull Track Changes/comments, and scan .docx corpora in parallel.
+    desc: Generate native redlined diffs, pull Track Changes/comments, scan .docx corpora in parallel, and load corpora into DuckDB.
     contents:
       - rword_diff
       - rword_pull_redlines
       - rword_scan_corpus
+      - rword_corpus_db
 
   - title: Provenance Sealing, Sanitization & Preflight
     desc: Embed and verify SHA-256 provenance manifests, sanitize PII/drafts, and audit font metrics.

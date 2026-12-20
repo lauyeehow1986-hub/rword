@@ -218,3 +218,114 @@ test_that("rword_watch completes Forward -> Reverse -> Forward cycle with zero e
   later::run_now(0.05)
   expect_equal(w$eval_count, 2L)
 })
+
+test_that("rword_watch(on_forward = NULL) materializes Arc<Document> script, handles reverse edits, and survives transient reverse errors", {
+  skip_if_not_installed("later")
+
+  work_dir <- tempfile("rword_watch_default_")
+  dir.create(work_dir, recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(work_dir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  script <- file.path(work_dir, "report.R")
+  docx <- file.path(work_dir, "report.docx")
+
+  write_arc_script <- function(title_txt, hr_val, width_in = 6.00, height_in = 4.00) {
+    txt <- paste0(
+      c(
+        "stopifnot(exists('rword_docx_path'), nzchar(rword_docx_path))",
+        "doc <- rword_new() |>",
+        sprintf('  rword_add_heading("%s", level = 1L) |>', title_txt),
+        sprintf('  rword_add_bound_stat("primary_hr", sprintf("HR = %%.2f", %.2f)) |>', hr_val),
+        sprintf('  rword_add_plot("fig_km", NULL, width_in = %.2f, height_in = %.2f, dpi = 300)', width_in, height_in)
+      ),
+      collapse = "\n"
+    )
+    writeBin(charToRaw(enc2utf8(paste0(txt, "\n"))), script)
+  }
+
+  write_arc_script("Baseline Title", 0.72)
+
+  sm0 <- rword_index_script(script)
+  heading_bid <- sm0$entries$binding_id[sm0$entries$call_name == "rword_add_heading"][[1L]]
+  expect_true(nzchar(heading_bid))
+
+  pending_mutations <- list()
+  w <- rword_watch(
+    script_path = script,
+    docx_path = docx,
+    interval_sec = 0.02,
+    debounce_ms = 50L,
+    on_forward = NULL,
+    poll_mutations_fn = function(session, since_epoch, state) {
+      if (length(pending_mutations) == 0L) {
+        return(NULL)
+      }
+      muts <- pending_mutations
+      pending_mutations <<- list()
+      list(result = list(mutations = muts))
+    }
+  )
+  on.exit(rword_stop_watch(w), add = TRUE)
+
+  pump_until <- function(cond_fn, timeout_sec = 3.0) {
+    deadline <- proc.time()[["elapsed"]] + timeout_sec
+    while (proc.time()[["elapsed"]] < deadline) {
+      later::run_now(0.05)
+      if (isTRUE(cond_fn())) return(TRUE)
+      Sys.sleep(0.03)
+    }
+    isTRUE(cond_fn())
+  }
+
+  # 1. Default Forward Loop materializes docx from run_env$doc without explicit rword_save()
+  Sys.sleep(0.08)
+  write_arc_script("Baseline Title", 0.68)
+  expect_true(pump_until(function() w$eval_count == 1L && file.exists(docx)))
+  expect_true(file.exists(docx))
+
+  con1 <- unz(docx, "word/document.xml")
+  xml1 <- paste(readLines(con1, warn = FALSE), collapse = "\n")
+  close(con1)
+  expect_match(xml1, "Baseline Title")
+  expect_match(xml1, "HR = 0\\.68")
+  expect_match(xml1, "6\\.00 x 4\\.00 in")
+
+  # 2. Reverse Loop: ResizePlot + EditLiteralText + transient error resilience
+  pending_mutations <- list(
+    list(kind = "resize_plot", binding_id = "nonexistent_binding", width_in = 4.0, height_in = 3.0),
+    list(kind = "resize_plot", binding_id = "fig_km", width_in = 5.50, height_in = 3.75),
+    list(kind = "edit_literal_text", binding_id = heading_bid, new_text = "Revised Title")
+  )
+  expect_warning(
+    ok_rev <- pump_until(function() w$reverse_count == 2L),
+    "Reverse patch error"
+  )
+  expect_true(ok_rev)
+  expect_true(isTRUE(w$active))
+
+  # Pump beyond debounce window to verify SyncEpochGuard prevents echo ping-pong
+  echo_deadline <- proc.time()[["elapsed"]] + 0.30
+  while (proc.time()[["elapsed"]] < echo_deadline) {
+    later::run_now(0.05)
+    Sys.sleep(0.03)
+  }
+  expect_equal(w$reverse_count, 2L)
+  expect_equal(w$eval_count, 1L)
+
+  patched_src <- paste(readLines(script, warn = FALSE), collapse = "\n")
+  expect_match(patched_src, "Revised Title")
+  expect_match(patched_src, "width_in = 5\\.50")
+  expect_match(patched_src, "height_in = 3\\.75")
+
+  # 3. Subsequent Forward edit after reverse patch & error still refreshes docx on disk
+  Sys.sleep(0.08)
+  write_arc_script("Revised Title", 0.59, width_in = 5.50, height_in = 3.75)
+  expect_true(pump_until(function() w$eval_count == 2L))
+
+  con2 <- unz(docx, "word/document.xml")
+  xml2 <- paste(readLines(con2, warn = FALSE), collapse = "\n")
+  close(con2)
+  expect_match(xml2, "Revised Title")
+  expect_match(xml2, "HR = 0\\.59")
+  expect_match(xml2, "5\\.50 x 3\\.75 in")
+})

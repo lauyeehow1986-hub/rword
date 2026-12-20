@@ -14,7 +14,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -23,11 +23,11 @@ repository = "https://github.com/lauyeehow1986-hub/rword"
 
 [workspace.dependencies]
 # Internal crates
-rword-core = { version = "0.4.0", path = "crates/rword-core" }
-rword-ooxml = { version = "0.4.0", path = "crates/rword-ooxml" }
-rword-analytics = { version = "0.4.0", path = "crates/rword-analytics" }
-rword-wordcraft-bridge = { version = "0.4.0", path = "crates/rword-wordcraft-bridge" }
-rword-sync = { version = "0.4.0", path = "crates/rword-sync" }
+rword-core = { version = "0.5.0", path = "crates/rword-core" }
+rword-ooxml = { version = "0.5.0", path = "crates/rword-ooxml" }
+rword-analytics = { version = "0.5.0", path = "crates/rword-analytics" }
+rword-wordcraft-bridge = { version = "0.5.0", path = "crates/rword-wordcraft-bridge" }
+rword-sync = { version = "0.5.0", path = "crates/rword-sync" }
 
 # Headless OOXML Engine (MIT OR Apache-2.0, MSRV 1.88, Rust 2024)
 ooxmlsdk = { version = "0.15", default-features = false, features = ["parts", "mce", "validators"] }

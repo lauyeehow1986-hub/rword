@@ -7,23 +7,34 @@
 rword_refresh_table(
   path,
   binding_id,
-  df,
+  data,
+  cols = tidyselect::everything(),
   output_path = path,
   na_string = "",
+  max_rows = 1000L,
   ...
 )
 }
 \arguments{
 \item{path}{Path to an existing \code{.docx} file.}
 
-\item{binding_id}{Binding identifier used when creating the table with \code{rword_add_bound_table()}.}
+\item{binding_id}{Binding identifier used when creating the table with
+\code{rword_add_bound_table()}.}
 
-\item{df}{Updated tabular object (\code{data.frame}, \code{tbl_df}, \code{gt_tbl},
+\item{data}{Updated tabular object (\code{data.frame}, \code{tbl_df}, \code{gt_tbl},
 \code{flextable}, \code{knitr_kable}, or coercible object).}
+
+\item{cols}{\verb{<tidy-select>} Columns to include (and optionally rename) for
+\code{data.frame} / \code{tbl_df} / coercible objects. Defaults to \code{everything()}.}
 
 \item{output_path}{Destination \code{.docx} path (defaults to updating \code{path} in-place).}
 
 \item{na_string}{String used to replace \code{NA} values (default \code{""}).}
+
+\item{max_rows}{Positive integer row-guard parameter (default \code{1000L}).
+Enforced via SQL/DuckDB \code{LIMIT} pushdown for \code{tbl_lazy} and \code{duckplyr_df}
+inputs with a truncation warning when exceeded; in-memory data frames are
+not truncated.}
 
 \item{...}{Additional arguments passed to \code{\link[=as_rword_table]{as_rword_table()}}.}
 }
@@ -31,7 +42,8 @@ rword_refresh_table(
 Integer count of matched table controls refreshed.
 }
 \description{
-Converts \code{df} via \code{\link[=as_rword_table]{as_rword_table()}} (supporting \code{data.frame}, \code{tibble},
-\code{gt}, \code{flextable}, and \code{knitr::kable}) and surgically updates the matched
-Content Control in \code{path}.
+Converts \code{data} via \code{\link[=as_rword_table]{as_rword_table()}} (supporting \code{data.frame}, \code{tibble},
+\code{gt}, \code{flextable}, and \code{knitr::kable}) with \code{tidyselect} column selection and
+renaming on data frames, and surgically updates the matched Content Control in
+\code{path}. For backward compatibility, callers may also supply \code{df = ...} via \code{...}.
 }

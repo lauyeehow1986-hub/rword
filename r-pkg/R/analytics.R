@@ -66,13 +66,13 @@
   )
 }
 
-.coerce_df_or_empty <- function(x, empty_fn, as_tibble = FALSE) {
+.coerce_df_or_empty <- function(x, empty_fn, as_tibble = TRUE) {
   df <- if (is.null(x) || length(x) == 0L) {
     empty_fn()
   } else {
     as.data.frame(x, stringsAsFactors = FALSE)
   }
-  if (isTRUE(as_tibble) && requireNamespace("tibble", quietly = TRUE)) {
+  if (isTRUE(as_tibble)) {
     tibble::as_tibble(df)
   } else {
     df
@@ -81,7 +81,7 @@
 
 #' Extract Track Changes (`<w:ins>`, `<w:del>`, formatting revisions) and comments
 #'
-#' When `format = "data.frame"` (default), returns a structured `data.frame` of
+#' When `format = "data.frame"` (default), returns a structured `tibble` of
 #' revisions and threaded margin comments. When `format = "patch"`, generates a
 #' unified diff patch targeting a `.qmd`/`.Rmd`/`.R` `source_path` (or `source_qmd`).
 #'
@@ -89,7 +89,7 @@
 #' @param source_path Path to the `.qmd`/`.Rmd`/`.R` source file when `format = "patch"`.
 #' @param format Output format: `"data.frame"` (default) or `"patch"`.
 #' @param source_qmd Alias for `source_path` (for Quarto/R Markdown workflows).
-#' @return A `data.frame` of redline/comment events (when `format = "data.frame"`)
+#' @return A `tibble` of redline/comment events (when `format = "data.frame"`)
 #'   or a parsed `RedlinePatch` list with `source_path`, `unified_diff`,
 #'   `hunks_applied`, and `unresolved_notes` (when `format = "patch"`).
 #' @export
@@ -97,26 +97,20 @@ rword_pull_redlines <- function(path,
                                 source_path = NULL,
                                 format = c("data.frame", "patch"),
                                 source_qmd = source_path) {
-  format <- match.arg(format)
-  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
-    stop("`path` must point to an existing `.docx` file.", call. = FALSE)
-  }
-  norm_docx <- normalizePath(path, winslash = "/", mustWork = TRUE)
+  format <- rlang::arg_match(format)
+  norm_docx <- as.character(.check_existing_file(path))
 
   if (identical(format, "patch")) {
     target_src <- if (!is.null(source_path)) source_path else source_qmd
-    if (is.null(target_src) || !is.character(target_src) || length(target_src) != 1L ||
-        is.na(target_src) || !nzchar(target_src) || !file.exists(target_src)) {
-      stop("`source_path` must point to an existing source file when `format = \"patch\"`.", call. = FALSE)
-    }
-    norm_src <- normalizePath(target_src, winslash = "/", mustWork = TRUE)
+    src_arg <- if (!is.null(source_path) || is.null(source_qmd)) "source_path" else "source_qmd"
+    norm_src <- as.character(.check_existing_file(target_src, arg = src_arg))
     raw <- rword_pull_redlines_patch_json(norm_docx, norm_src)
     return(jsonlite::fromJSON(raw, simplifyVector = TRUE))
   }
 
   raw <- rword_pull_redlines_json(norm_docx)
   res <- jsonlite::fromJSON(raw, simplifyDataFrame = TRUE)
-  .coerce_df_or_empty(res, .empty_redlines_df, as_tibble = FALSE)
+  .coerce_df_or_empty(res, .empty_redlines_df, as_tibble = TRUE)
 }
 
 #' Scan a batch of `.docx` files in parallel using Rust `rayon` + `regex`
@@ -126,16 +120,23 @@ rword_pull_redlines <- function(path,
 #' @param details Logical; if `TRUE`, returns the full relational and columnar
 #'   `CorpusScanBundle` list (`rows`, `summary_table`, `tables`, `redlines`,
 #'   `bindings`, `regex_matches`). Defaults to `FALSE`.
-#' @param as_tibble Logical; if `TRUE` and the `tibble` package is installed,
-#'   converts returned `data.frame`s to `tbl_df` tibbles.
-#' @return A `data.frame` (or tibble) of per-document counts and SHA-256 digests
-#'   when `details = FALSE`, or a named `CorpusScanBundle` list when `details = TRUE`.
+#' @param as_tibble Logical; if `TRUE` (default), converts returned `data.frame`s
+#'   to `tbl_df` tibbles.
+#' @return A `tibble` (or `data.frame` when `as_tibble = FALSE`) of per-document
+#'   counts and SHA-256 digests when `details = FALSE`, or a named
+#'   `CorpusScanBundle` list when `details = TRUE`.
 #' @export
-rword_scan_corpus <- function(paths, pattern = "", details = FALSE, as_tibble = FALSE) {
+rword_scan_corpus <- function(paths, pattern = "", details = FALSE, as_tibble = TRUE) {
   if (!is.character(paths) || anyNA(paths)) {
-    stop("`paths` must be a character vector without `NA` values.", call. = FALSE)
+    cli::cli_abort("{.arg paths} must be a character vector without {.code NA} values.")
   }
-  pat <- .scalar_chr(pattern, na_string = "")
+  .check_scalar_chr(pattern, allow_empty = TRUE)
+
+  norm_paths <- paths
+  non_empty <- nzchar(paths)
+  if (any(non_empty)) {
+    norm_paths[non_empty] <- as.character(fs::path_norm(paths[non_empty]))
+  }
 
   if (isTRUE(details)) {
     if (length(paths) == 0L) {
@@ -148,7 +149,7 @@ rword_scan_corpus <- function(paths, pattern = "", details = FALSE, as_tibble = 
         regex_matches = .coerce_df_or_empty(NULL, .empty_corpus_regex_df, as_tibble = as_tibble)
       ))
     }
-    raw <- rword_scan_corpus_columnar_json(paths, pat, TRUE, TRUE, TRUE)
+    raw <- rword_scan_corpus_columnar_json(norm_paths, pattern, TRUE, TRUE, TRUE)
     bundle <- jsonlite::fromJSON(raw, simplifyDataFrame = TRUE)
     return(list(
       rows = .coerce_df_or_empty(bundle$rows, .empty_scan_rows_df, as_tibble = as_tibble),
@@ -163,7 +164,7 @@ rword_scan_corpus <- function(paths, pattern = "", details = FALSE, as_tibble = 
   if (length(paths) == 0L) {
     return(.coerce_df_or_empty(NULL, .empty_scan_rows_df, as_tibble = as_tibble))
   }
-  raw <- rword_scan_corpus_json(paths, pat)
+  raw <- rword_scan_corpus_json(norm_paths, pattern)
   res <- jsonlite::fromJSON(raw, simplifyDataFrame = TRUE)
   .coerce_df_or_empty(res, .empty_scan_rows_df, as_tibble = as_tibble)
 }
@@ -191,36 +192,30 @@ rword_seal <- function(
   renv_lock_path = NULL,
   include_session_info = TRUE
 ) {
-  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
-    stop("`path` must point to an existing `.docx` file.", call. = FALSE)
-  }
-  if (!is.character(output_path) || length(output_path) != 1L || is.na(output_path) || !nzchar(output_path)) {
-    stop("`output_path` must be a non-empty scalar character file path.", call. = FALSE)
-  }
+  norm_in <- as.character(.check_existing_file(path))
+  .check_scalar_chr(output_path, allow_blank = FALSE)
+  .check_scalar_chr(r_version, allow_blank = FALSE)
+  .check_scalar_chr(source_note, allow_empty = TRUE)
 
   renv_sha <- ""
   if (!is.null(renv_lock_path)) {
-    if (!is.character(renv_lock_path) || length(renv_lock_path) != 1L || is.na(renv_lock_path) ||
-        !nzchar(renv_lock_path) || !file.exists(renv_lock_path)) {
-      stop("`renv_lock_path` must point to an existing `renv.lock` file when provided.", call. = FALSE)
-    }
-    renv_sha <- rword_file_sha256(normalizePath(renv_lock_path, winslash = "/", mustWork = TRUE))
+    norm_renv <- as.character(.check_existing_file(renv_lock_path))
+    renv_sha <- rword_file_sha256(norm_renv)
   }
 
   session_sha <- ""
   if (isTRUE(include_session_info)) {
-    tmp_sess <- tempfile(pattern = "rword_session_", fileext = ".txt")
-    on.exit(unlink(tmp_sess), add = TRUE)
+    tmp_sess <- withr::local_tempfile(pattern = "rword_session_", fileext = ".txt")
     sess_lines <- utils::capture.output(utils::sessionInfo())
     writeLines(sess_lines, con = tmp_sess, useBytes = TRUE)
     session_sha <- rword_file_sha256(tmp_sess)
   }
 
   raw <- rword_seal_docx_with_env(
-    normalizePath(path, winslash = "/", mustWork = TRUE),
-    output_path,
-    .scalar_chr(r_version, na_string = R.version.string),
-    .scalar_chr(source_note, na_string = ""),
+    norm_in,
+    as.character(fs::path_norm(output_path)),
+    r_version,
+    source_note,
     renv_sha,
     session_sha
   )
@@ -233,10 +228,8 @@ rword_seal <- function(
 #' @return Named list with logical `intact` and embedded `seal` metadata.
 #' @export
 rword_verify_seal <- function(path) {
-  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
-    stop("`path` must point to an existing `.docx` file.", call. = FALSE)
-  }
-  raw <- rword_verify_seal_docx(normalizePath(path, winslash = "/", mustWork = TRUE))
+  norm <- as.character(.check_existing_file(path))
+  raw <- rword_verify_seal_docx(norm)
   jsonlite::fromJSON(raw, simplifyVector = TRUE)
 }
 
@@ -280,15 +273,12 @@ rword_sanitize <- function(
   pii_pattern = "",
   pii_replacement = "[REDACTED]"
 ) {
-  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
-    stop("`path` must point to an existing `.docx` file.", call. = FALSE)
-  }
-  if (!is.character(output_path) || length(output_path) != 1L || is.na(output_path) || !nzchar(output_path)) {
-    stop("`output_path` must be a non-empty scalar character file path.", call. = FALSE)
-  }
+  norm_in <- as.character(.check_existing_file(path))
+  .check_scalar_chr(output_path, allow_blank = FALSE)
+
   raw <- rword_sanitize_docx_full(
-    normalizePath(path, winslash = "/", mustWork = TRUE),
-    output_path,
+    norm_in,
+    as.character(fs::path_norm(output_path)),
     isTRUE(strip_deletions),
     isTRUE(accept_insertions),
     isTRUE(strip_format_changes),
@@ -314,27 +304,23 @@ rword_sanitize <- function(
 #' Track Changes, margin comments, broken bookmark references, and missing alt text.
 #'
 #' @param path Path to a `.docx` file.
-#' @return An S3 `rword_preflight` object (named list with `ok`, counters, and `issues` `data.frame`).
+#' @return An S3 `rword_preflight` object (named list with `ok`, counters, and `issues` `tibble`).
 #' @export
 rword_preflight <- function(path) {
-  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
-    stop("`path` must point to an existing `.docx` file.", call. = FALSE)
-  }
-  raw <- rword_preflight_json(normalizePath(path, winslash = "/", mustWork = TRUE))
+  norm <- as.character(.check_existing_file(path))
+  raw <- rword_preflight_json(norm)
   report <- jsonlite::fromJSON(raw, simplifyVector = TRUE)
-  if (is.null(report$issues) || length(report$issues) == 0L) {
-    report$issues <- data.frame(
+  report$issues <- if (is.null(report$issues) || length(report$issues) == 0L) {
+    tibble::tibble(
       severity = character(),
       category = character(),
       message = character(),
-      recommendation = character(),
-      stringsAsFactors = FALSE
+      recommendation = character()
     )
   } else {
-    report$issues <- as.data.frame(report$issues, stringsAsFactors = FALSE)
+    tibble::as_tibble(report$issues)
   }
-  class(report) <- "rword_preflight"
-  report
+  structure(report, class = "rword_preflight")
 }
 
 #' Print a concise summary of an `rword_preflight` audit report

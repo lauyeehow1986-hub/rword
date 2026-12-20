@@ -2,7 +2,7 @@
 % Please edit documentation in R/plots.R
 \name{rword_dev_off}
 \alias{rword_dev_off}
-\title{Close an \code{rword_device} and embed its rendered figure into the bound \code{RwordDoc}}
+\title{Close an \code{rword_device} and embed its rendered figure into a new \code{rword_doc}}
 \usage{
 rword_dev_off(dev)
 }
@@ -10,8 +10,8 @@ rword_dev_off(dev)
 \item{dev}{An \code{rword_device} handle created by \code{rword_device()}.}
 }
 \value{
-Invisibly returns the bound \code{RwordDoc} object.
+Invisibly returns the updated copy-on-modify \code{rword_doc} (\code{RwordDoc}) object.
 }
 \description{
-Close an \code{rword_device} and embed its rendered figure into the bound \code{RwordDoc}
+Close an \code{rword_device} and embed its rendered figure into a new \code{rword_doc}
 }

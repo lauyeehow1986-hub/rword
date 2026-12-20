@@ -10,7 +10,7 @@ rword_preflight(path)
 \item{path}{Path to a \code{.docx} file.}
 }
 \value{
-An S3 \code{rword_preflight} object (named list with \code{ok}, counters, and \code{issues} \code{data.frame}).
+An S3 \code{rword_preflight} object (named list with \code{ok}, counters, and \code{issues} \code{tibble}).
 }
 \description{
 Detects proprietary Windows fonts (Calibri, Cambria, Times New Roman, Arial,

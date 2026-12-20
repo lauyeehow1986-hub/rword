@@ -10,12 +10,17 @@ use rword_sync::{ScriptWatcher, SyncEpochGuard, ViewerMutation};
 use rword_wordcraft_bridge::{PdfProfile, WordCraftCli, WordCraftSession};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use uuid::Uuid;
 
+/// Immutable copy-on-write Word document handle backed by `Arc<Document>`.
+/// Obeys R / tidyverse copy-on-modify semantics: branching (`draft_a <- base |> ...`)
+/// clones cleanly via `Arc::make_mut()`, while linear pipes avoid redundant clones.
 #[extendr]
+#[derive(Clone)]
 pub struct RwordDoc {
-    doc: Document,
-    base_pkg: Option<OpcPackage>,
+    doc: Arc<Document>,
+    base_pkg: Option<Arc<OpcPackage>>,
 }
 
 fn build_table(headers: Vec<String>, rows_flat: Vec<String>, n_cols: i32) -> Result<Table> {
@@ -208,7 +213,7 @@ fn load_image_asset(
 impl RwordDoc {
     fn new() -> Self {
         Self {
-            doc: Document::new(),
+            doc: Arc::new(Document::new()),
             base_pkg: None,
         }
     }
@@ -217,17 +222,18 @@ impl RwordDoc {
         let (doc, pkg) = rword_ooxml::read_docx(path)
             .map_err(|e| Error::Other(format!("Failed to read docx '{path}': {e}")))?;
         Ok(Self {
-            doc,
-            base_pkg: Some(pkg),
+            doc: Arc::new(doc),
+            base_pkg: Some(Arc::new(pkg)),
         })
     }
 
-    fn add_heading(&mut self, text: &str, level: i32) -> Result<()> {
+    fn add_heading(&self, text: &str, level: i32) -> Result<Self> {
         if !(1..=9).contains(&level) {
             return Err(Error::Other(format!(
                 "Heading level must be between 1 and 9, got {level}"
             )));
         }
+        let mut next = self.clone();
         let mut p = Paragraph::from_text(text);
         p.props = ParagraphProperties {
             style_id: Some(format!("Heading{level}")),
@@ -235,90 +241,102 @@ impl RwordDoc {
             widow_control: true,
             ..ParagraphProperties::default()
         };
-        self.doc.push_paragraph(p);
-        Ok(())
+        Arc::make_mut(&mut next.doc).push_paragraph(p);
+        Ok(next)
     }
 
-    fn add_paragraph(&mut self, text: &str, bold: bool, italic: bool) {
+    fn add_paragraph(&self, text: &str, bold: bool, italic: bool) -> Self {
+        let mut next = self.clone();
         let mut run = Run::text(text);
         run.props.bold = bold;
         run.props.italic = italic;
         let mut p = Paragraph::from_text("");
         p.runs = vec![run];
-        self.doc.push_paragraph(p);
+        Arc::make_mut(&mut next.doc).push_paragraph(p);
+        next
     }
 
     fn add_table_matrix(
-        &mut self,
+        &self,
         headers: Vec<String>,
         rows_flat: Vec<String>,
         n_cols: i32,
-    ) -> Result<()> {
+    ) -> Result<Self> {
         let table = build_table(headers, rows_flat, n_cols)?;
-        self.doc.push_table(table);
-        Ok(())
+        let mut next = self.clone();
+        Arc::make_mut(&mut next.doc).push_table(table);
+        Ok(next)
     }
 
-    fn add_bound_stat(&mut self, binding_id: &str, text: &str, alias: &str) {
-        self.doc.push_sdt(SdtBlock {
+    fn add_bound_stat(&self, binding_id: &str, text: &str, alias: &str) -> Self {
+        let mut next = self.clone();
+        Arc::make_mut(&mut next.doc).push_sdt(SdtBlock {
             binding_id: binding_id.to_string(),
             alias: alias.to_string(),
             kind: BindingKind::InlineStat,
             content: vec![Block::Paragraph(Paragraph::from_text(text))],
         });
+        next
     }
 
     fn add_bound_table_matrix(
-        &mut self,
+        &self,
         binding_id: &str,
         alias: &str,
         headers: Vec<String>,
         rows_flat: Vec<String>,
         n_cols: i32,
-    ) -> Result<()> {
+    ) -> Result<Self> {
         let table = build_table(headers, rows_flat, n_cols)?;
-        self.doc.push_sdt(SdtBlock {
+        let mut next = self.clone();
+        Arc::make_mut(&mut next.doc).push_sdt(SdtBlock {
             binding_id: binding_id.to_string(),
             alias: alias.to_string(),
             kind: BindingKind::Table,
             content: vec![Block::Table(table)],
         });
-        Ok(())
+        Ok(next)
     }
 
-    fn add_table_spec_json(&mut self, spec_json: &str) -> Result<()> {
+    fn add_table_spec_json(&self, spec_json: &str) -> Result<Self> {
         let table = table_from_spec_json(spec_json)?;
-        self.doc.push_table(table);
-        Ok(())
+        let mut next = self.clone();
+        Arc::make_mut(&mut next.doc).push_table(table);
+        Ok(next)
     }
 
     fn add_bound_table_spec_json(
-        &mut self,
+        &self,
         binding_id: &str,
         alias: &str,
         spec_json: &str,
-    ) -> Result<()> {
+    ) -> Result<Self> {
         let table = table_from_spec_json(spec_json)?;
-        self.doc.push_sdt(SdtBlock {
+        let mut next = self.clone();
+        Arc::make_mut(&mut next.doc).push_sdt(SdtBlock {
             binding_id: binding_id.to_string(),
             alias: alias.to_string(),
             kind: BindingKind::Table,
             content: vec![Block::Table(table)],
         });
-        Ok(())
+        Ok(next)
     }
 
     fn add_bound_image(
-        &mut self,
+        &self,
         binding_id: &str,
         alias: &str,
         image_path: &str,
         width_emu: f64,
         height_emu: f64,
         alt_text: &str,
-    ) -> Result<()> {
+    ) -> Result<Self> {
         let (format, bytes, width, height) = load_image_asset(image_path, width_emu, height_emu)?;
-        let pkg = self.base_pkg.get_or_insert_with(OpcPackage::default);
+        let mut next = self.clone();
+        let pkg_arc = next
+            .base_pkg
+            .get_or_insert_with(|| Arc::new(OpcPackage::default()));
+        let pkg = Arc::make_mut(pkg_arc);
         if !pkg.parts.contains_key("[Content_Types].xml") {
             pkg.set_utf8(
                 "[Content_Types].xml",
@@ -331,7 +349,8 @@ impl RwordDoc {
         let (rel_id, media_part) =
             rword_ooxml::embed_media_asset(pkg, format, bytes.clone(), Some(binding_id))
                 .map_err(|e| Error::Other(format!("Failed to embed image '{image_path}': {e}")))?;
-        self.doc.media.push(EmbeddedMedia {
+        let doc = Arc::make_mut(&mut next.doc);
+        doc.media.push(EmbeddedMedia {
             rel_id: rel_id.clone(),
             media_part,
             format,
@@ -347,17 +366,17 @@ impl RwordDoc {
                 alt_text: alt_text.to_string(),
             },
         }];
-        self.doc.push_sdt(SdtBlock {
+        doc.push_sdt(SdtBlock {
             binding_id: binding_id.to_string(),
             alias: alias.to_string(),
             kind: BindingKind::Plot,
             content: vec![Block::Paragraph(p)],
         });
-        Ok(())
+        Ok(next)
     }
 
     fn save(&self, path: &str) -> Result<()> {
-        rword_ooxml::write_docx(&self.doc, self.base_pkg.as_ref(), path)
+        rword_ooxml::write_docx(&self.doc, self.base_pkg.as_deref(), path)
             .map_err(|e| Error::Other(format!("Failed to write docx '{path}': {e}")))
     }
 
@@ -735,8 +754,9 @@ fn rword_sanitize_docx_full(
     };
     let mut pkg = rword_ooxml::read_package(path)
         .map_err(|e| Error::Other(format!("Failed to read '{path}': {e}")))?;
-    let report = rword_ooxml::sanitize_package_full(&mut pkg, opts, custom_pattern, pii_replacement)
-        .map_err(|e| Error::Other(e.to_string()))?;
+    let report =
+        rword_ooxml::sanitize_package_full(&mut pkg, opts, custom_pattern, pii_replacement)
+            .map_err(|e| Error::Other(e.to_string()))?;
     rword_ooxml::write_package(&pkg, output_path)
         .map_err(|e| Error::Other(format!("Failed to write '{output_path}': {e}")))?;
     serde_json::to_string(&report).map_err(|e| Error::Other(e.to_string()))
@@ -751,8 +771,11 @@ fn rword_update_paragraph_docx(
     bold: bool,
     italic: bool,
 ) -> Result<bool> {
-    let idx = usize::try_from(block_index)
-        .map_err(|_| Error::Other(format!("block_index must be non-negative, got {block_index}")))?;
+    let idx = usize::try_from(block_index).map_err(|_| {
+        Error::Other(format!(
+            "block_index must be non-negative, got {block_index}"
+        ))
+    })?;
     let (mut doc, pkg) = rword_ooxml::read_docx(Path::new(path))
         .map_err(|e| Error::Other(format!("Failed to read '{path}': {e}")))?;
     let Some(Block::Paragraph(p)) = doc.blocks.get_mut(idx) else {
@@ -776,8 +799,11 @@ fn rword_update_paragraph_docx(
 /// Remove a top-level paragraph block at `block_index` from an existing `.docx` file.
 #[extendr]
 fn rword_delete_paragraph_docx(path: &str, block_index: i32) -> Result<bool> {
-    let idx = usize::try_from(block_index)
-        .map_err(|_| Error::Other(format!("block_index must be non-negative, got {block_index}")))?;
+    let idx = usize::try_from(block_index).map_err(|_| {
+        Error::Other(format!(
+            "block_index must be non-negative, got {block_index}"
+        ))
+    })?;
     let (mut doc, pkg) = rword_ooxml::read_docx(Path::new(path))
         .map_err(|e| Error::Other(format!("Failed to read '{path}': {e}")))?;
     if !matches!(doc.blocks.get(idx), Some(Block::Paragraph(_))) {

@@ -2,12 +2,16 @@
 % Please edit documentation in R/rword.R
 \name{print.rword_doc}
 \alias{print.rword_doc}
+\alias{print.RwordDoc}
 \title{Print a concise summary of an \code{rword_doc} object}
 \usage{
 \method{print}{rword_doc}(x, ...)
+
+\method{print}{RwordDoc}(x, ...)
 }
 \arguments{
-\item{x}{An \code{rword_doc} object created by \code{rword_new()} or \code{rword_read_docx()}.}
+\item{x}{An \code{rword_doc} (\code{RwordDoc}) object created by \code{rword_new()} or
+\code{rword_read_docx()}.}
 
 \item{...}{Additional arguments (unused).}
 }

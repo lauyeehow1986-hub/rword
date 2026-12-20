@@ -7,12 +7,12 @@
 rword_save(doc, path)
 }
 \arguments{
-\item{doc}{An \code{rword_doc} object.}
+\item{doc}{An \code{rword_doc} (\code{RwordDoc}) object.}
 
-\item{path}{Output \code{.docx} file path.}
+\item{path}{Output \code{.docx} file path (parent directory must exist).}
 }
 \value{
-Invisibly returns \code{path}.
+Invisibly returns normalized \code{fs_path}.
 }
 \description{
 Save an \code{rword_doc} to \code{.docx}

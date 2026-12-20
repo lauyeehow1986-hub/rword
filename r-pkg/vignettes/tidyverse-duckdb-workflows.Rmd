@@ -1,0 +1,272 @@
+---
+title: "Tidyverse, DuckDB, and Zero-Copy Arrow Workflows with rword"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Tidyverse, DuckDB, and Zero-Copy Arrow Workflows with rword}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+has_duckdb <- requireNamespace("DBI", quietly = TRUE) &&
+  requireNamespace("duckdb", quietly = TRUE)
+has_dplyr_db <- has_duckdb &&
+  requireNamespace("dplyr", quietly = TRUE) &&
+  requireNamespace("dbplyr", quietly = TRUE)
+has_duckplyr <- requireNamespace("duckplyr", quietly = TRUE) &&
+  requireNamespace("dplyr", quietly = TRUE)
+has_nanoarrow <- requireNamespace("nanoarrow", quietly = TRUE)
+```
+
+`rword` combines an immutable, copy-on-modify Rust `Arc<Document>` document
+handle with tidyverse column selection (`tidyselect`), `DuckDB` / `dbplyr` /
+`duckplyr` SQL pushdown, zero-copy `nanoarrow` corpus ingestion, and
+out-of-core streaming mail merge. Optional `Suggests` packages (`DBI`, `duckdb`,
+`dplyr`, `dbplyr`, `duckplyr`, `nanoarrow`) are checked conditionally so the
+vignette remains completely CRAN-safe in minimal environments.
+
+## 1. Copy-on-Modify `Arc<Document>` Branching
+
+Every `rword_add_*()` verb returns a new `rword_doc` handle backed by Rust
+`Arc::make_mut()`, leaving earlier handles untouched. We first create an
+isolated temporary workspace `work_dir` and branch two independent drafts from
+the same `base_doc`.
+
+```{r branching}
+library(rword)
+
+work_dir <- tempfile("rword_tidy_duckdb_")
+dir.create(work_dir, recursive = TRUE, showWarnings = FALSE)
+
+base_doc <- rword_new() |>
+  rword_add_heading("Phase III Efficacy Summary", level = 1L) |>
+  rword_add_bound_stat(
+    binding_id = "primary_hr",
+    text = "HR = 0.72 (95% CI 0.58-0.89)",
+    alias = "Primary Hazard Ratio"
+  )
+
+draft_mpg <- base_doc |>
+  rword_add_table(
+    mtcars[1:4, ],
+    cols = c(MPG = mpg, Cylinders = cyl, HP = hp)
+  )
+
+draft_wt <- base_doc |>
+  rword_add_paragraph(
+    "Sensitivity cohort: weight-stratified subgroup remains consistent."
+  )
+
+rword_stats(base_doc)
+rword_stats(draft_mpg)
+rword_stats(draft_wt)
+
+rword_save(draft_mpg, file.path(work_dir, "draft_mpg.docx"))
+rword_save(draft_wt, file.path(work_dir, "draft_wt.docx"))
+```
+
+Notice that `rword_stats(base_doc)` retains `tables == 0L`, while `draft_mpg`
+adds the `tidyselect`-renamed table and `draft_wt` appends an independent
+narrative paragraph.
+
+## 2. DuckDB `tbl_lazy` SQL Pushdown and `max_rows` Guard
+
+When `DBI`, `duckdb`, `dplyr`, and `dbplyr` are installed, `rword_add_table()`,
+`rword_add_bound_table()`, and `rword_refresh_table()` push `tidyselect` column
+projection and `LIMIT` (`max_rows + 1L`) into DuckDB SQL before collecting rows
+into R memory. If the query exceeds `max_rows`, `rword` truncates the rendered
+Word table and emits an informative warning.
+
+```{r duckdb-lazy-pushdown, eval = has_dplyr_db}
+con <- DBI::dbConnect(duckdb::duckdb())
+
+trial_arms <- data.frame(
+  arm = sprintf("Arm_%02d", 1:10),
+  n_patients = seq(10L, 100L, by = 10L),
+  median_os = seq(11.5, 20.5, by = 1.0),
+  stringsAsFactors = FALSE
+)
+DBI::dbWriteTable(con, "trial_arms", trial_arms, overwrite = TRUE)
+
+lazy_tbl <- dplyr::tbl(con, "trial_arms") |>
+  dplyr::filter(n_patients >= 30L)
+
+# Eight rows match n_patients >= 30L, so max_rows = 4L triggers truncation warnings.
+lazy_doc <- base_doc |>
+  rword_add_table(
+    lazy_tbl,
+    cols = c(Cohort = arm, Median_OS = median_os),
+    max_rows = 4L
+  ) |>
+  rword_add_bound_table(
+    binding_id = "tbl_lazy_bound",
+    data = lazy_tbl,
+    cols = c(Cohort = arm, Enrolled = n_patients),
+    alias = "Bound Lazy Cohort",
+    max_rows = 4L
+  )
+
+lazy_docx <- file.path(work_dir, "lazy_report.docx")
+rword_save(lazy_doc, lazy_docx)
+
+# Surgically refresh only the bound table with a smaller filtered lazy query.
+small_lazy <- dplyr::tbl(con, "trial_arms") |>
+  dplyr::filter(n_patients >= 90L)
+
+matched_tbls <- rword_refresh_table(
+  path = lazy_docx,
+  binding_id = "tbl_lazy_bound",
+  data = small_lazy,
+  cols = c(Cohort = arm, Enrolled = n_patients),
+  max_rows = 5L
+)
+matched_tbls
+
+DBI::dbDisconnect(con, shutdown = TRUE)
+```
+
+## 3. `duckplyr` Table Pushdown
+
+When `duckplyr` and `dplyr` are installed, `duckplyr_df` tables support the
+same `tidyselect` column renaming, `max_rows` pushdown guard, and
+copy-on-modify authoring verbs without writing manual SQL.
+
+```{r duckplyr-pushdown, eval = has_duckplyr}
+dp_tbl <- duckplyr::as_duckdb_tibble(data.frame(
+  model_id = paste0("M", 1:6),
+  auc = c(0.81, 0.84, 0.88, 0.79, 0.91, 0.86),
+  brier = c(0.14, 0.13, 0.11, 0.16, 0.09, 0.12),
+  stringsAsFactors = FALSE
+))
+
+dp_filtered <- dp_tbl |>
+  dplyr::filter(auc >= 0.80)
+
+dp_doc <- rword_new() |>
+  rword_add_heading("Model Calibration Summary", level = 1L) |>
+  rword_add_bound_table(
+    binding_id = "dp_metrics",
+    data = dp_filtered,
+    cols = c(Model = model_id, AUC = auc, Brier = brier),
+    alias = "Calibration Metrics",
+    max_rows = 3L
+  )
+
+dp_docx <- file.path(work_dir, "duckplyr_report.docx")
+rword_save(dp_doc, dp_docx)
+rword_stats(dp_doc)
+```
+
+## 4. Parallel Corpus Analytics via `rword_corpus_db()`
+
+`rword_corpus_db()` scans a `.docx` directory in parallel using Rust `rayon`
+(`rword_scan_corpus()`) and loads the resulting tibble into DuckDB. When
+`nanoarrow` is installed, data are transferred via a zero-copy Arrow C Stream
+(`nanoarrow::as_nanoarrow_array_stream()` and `DBI::dbWriteTableArrow()`);
+otherwise `rword` falls back cleanly to `DBI::dbWriteTable()` or
+`duckdb::duckdb_register()`.
+
+```{r corpus-db, eval = has_dplyr_db}
+corpus_dir <- file.path(work_dir, "corpus")
+dir.create(corpus_dir, recursive = TRUE, showWarnings = FALSE)
+
+rword_new() |>
+  rword_add_heading("Site A Interim Report", level = 1L) |>
+  rword_add_bound_stat("hr_main", "HR = 0.72") |>
+  rword_save(file.path(corpus_dir, "site_a.docx"))
+
+rword_new() |>
+  rword_add_heading("Site B Interim Report", level = 1L) |>
+  rword_add_bound_stat("hr_main", "HR = 0.69") |>
+  rword_save(file.path(corpus_dir, "site_b.docx"))
+
+rword_new() |>
+  rword_add_heading("Safety Narrative", level = 1L) |>
+  rword_add_paragraph("No unexpected safety signals observed.") |>
+  rword_save(file.path(corpus_dir, "safety_note.docx"))
+
+# 1. In-memory DuckDB table (zero-copy Arrow stream when nanoarrow is available)
+mem_tbl <- rword_corpus_db(corpus_dir, pattern = "HR =")
+
+mem_summary <- mem_tbl |>
+  dplyr::summarise(
+    n_docs = dplyr::n(),
+    total_words = sum(words, na.rm = TRUE),
+    total_bindings = sum(bindings, na.rm = TRUE),
+    total_hits = sum(regex_hits, na.rm = TRUE)
+  ) |>
+  dplyr::collect()
+mem_summary
+
+DBI::dbDisconnect(dbplyr::remote_con(mem_tbl), shutdown = TRUE)
+
+# 2. Persistent .duckdb database closed cleanly before reopening read-only
+db_path <- file.path(work_dir, "audit.duckdb")
+persisted_tbl <- rword_corpus_db(
+  paths = corpus_dir,
+  pattern = "HR =",
+  dbdir = db_path,
+  table = "audit_corpus"
+)
+DBI::dbDisconnect(dbplyr::remote_con(persisted_tbl), shutdown = TRUE)
+
+audit_con <- DBI::dbConnect(duckdb::duckdb(), dbdir = db_path, read_only = TRUE)
+DBI::dbGetQuery(
+  audit_con,
+  "SELECT COUNT(*) AS n_docs, SUM(bindings) AS total_bindings, SUM(regex_hits) AS total_hits FROM audit_corpus"
+)
+DBI::dbDisconnect(audit_con, shutdown = TRUE)
+```
+
+## 5. Out-of-Core Streaming Mail Merge (`rword_mail_merge()`)
+
+For large mail-merge runs backed by a DuckDB `tbl_lazy` (or `DBIResult`),
+`rword_mail_merge()` streams rows out-of-core in `batch_size` chunks via
+`DBI::dbFetch()`, maps selected columns to `<w:sdt>` binding IDs, and writes
+per-row `.docx` deliverables named from `filename_col`.
+
+```{r streaming-mail-merge, eval = has_dplyr_db}
+tpl_docx <- file.path(work_dir, "site_template.docx")
+rword_new() |>
+  rword_add_heading("Regional Site Briefing", level = 1L) |>
+  rword_add_bound_stat("site_id", "SITE-000") |>
+  rword_add_bound_stat("enrolled_n", "0") |>
+  rword_save(tpl_docx)
+
+mm_con <- DBI::dbConnect(duckdb::duckdb())
+sites_df <- data.frame(
+  out_stem = c("sg_01", "my_02", "jp_03", "kr_04", "au_05"),
+  site_code = c("SG-01", "MY-02", "JP-03", "KR-04", "AU-05"),
+  enrolled = c(12L, NA_integer_, 34L, 45L, 56L),
+  stringsAsFactors = FALSE
+)
+DBI::dbWriteTable(mm_con, "sites", sites_df, overwrite = TRUE)
+
+lazy_sites <- dplyr::tbl(mm_con, "sites") |>
+  dplyr::arrange(site_code)
+
+merge_dir <- file.path(work_dir, "mail_merge")
+merge_log <- rword_mail_merge(
+  template_docx = tpl_docx,
+  data_df = lazy_sites,
+  output_dir = merge_dir,
+  filename_col = "out_stem",
+  cols = c(site_id = site_code, enrolled_n = enrolled),
+  batch_size = 2L,
+  na_string = "MISSING"
+)
+
+merge_log[, c("row", "matched_bindings")]
+basename(merge_log$output_path)
+all(file.exists(merge_log$output_path))
+
+DBI::dbDisconnect(mm_con, shutdown = TRUE)
+```
+
+```{r cleanup, include = FALSE}
+unlink(work_dir, recursive = TRUE, force = TRUE)
+```

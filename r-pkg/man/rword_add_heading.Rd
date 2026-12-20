@@ -2,20 +2,20 @@
 % Please edit documentation in R/rword.R
 \name{rword_add_heading}
 \alias{rword_add_heading}
-\title{Append a heading paragraph}
+\title{Append a heading paragraph (copy-on-modify)}
 \usage{
 rword_add_heading(doc, text, level = 1L)
 }
 \arguments{
-\item{doc}{An \code{rword_doc} object.}
+\item{doc}{An \code{rword_doc} (\code{RwordDoc}) object.}
 
-\item{text}{Heading text.}
+\item{text}{Heading text (\code{NA} or empty values are coerced to \code{""}).}
 
-\item{level}{Integer heading level from 1 to 9.}
+\item{level}{Integer heading level from \code{1L} to \code{9L}.}
 }
 \value{
-Invisibly returns \code{doc} for pipe chaining (\verb{|>}).
+A new \code{rword_doc} (\code{RwordDoc}) object with the heading appended.
 }
 \description{
-Append a heading paragraph
+Append a heading paragraph (copy-on-modify)
 }

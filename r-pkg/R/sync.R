@@ -1,12 +1,31 @@
 #' Index all syncable `rword_*` bindings in an R script using `tree-sitter-r`
 #'
 #' @param script_path Path to an `.R` script.
-#' @return Parsed SourceMap list containing `file_sha256` and `entries` data frame.
+#' @return Parsed SourceMap list containing `file_sha256` and an `entries` `tibble`.
 #' @export
 rword_index_script <- function(script_path) {
-  stopifnot(file.exists(script_path))
-  raw <- rword_index_script_json(normalizePath(script_path, winslash = "/", mustWork = TRUE))
-  jsonlite::fromJSON(raw, simplifyVector = TRUE)
+  norm <- normalizePath(.check_existing_file(script_path), winslash = "/", mustWork = TRUE)
+  raw <- rword_index_script_json(norm)
+  res <- jsonlite::fromJSON(raw, simplifyVector = TRUE)
+  res$entries <- if (length(res$entries) == 0L) {
+    tibble::tibble(
+      binding_id = character(),
+      file = character(),
+      call_name = character(),
+      byte_start = integer(),
+      byte_end = integer(),
+      line_start = integer(),
+      col_start = integer(),
+      line_end = integer(),
+      col_end = integer(),
+      expr_sha256 = character(),
+      mutability = character(),
+      sync_epoch = integer()
+    )
+  } else {
+    tibble::as_tibble(res$entries)
+  }
+  res
 }
 
 #' Diff two versions of an R script and return ONLY the dirty `binding_id`s
@@ -17,7 +36,12 @@ rword_index_script <- function(script_path) {
 #' @return Character vector of modified or newly added `binding_id`s.
 #' @export
 rword_diff_bindings <- function(old_src, new_src, file = "script.R") {
-  raw <- rword_diff_script_bindings_json(file, paste(old_src, collapse = "\n"), paste(new_src, collapse = "\n"))
+  .check_scalar_chr(file, allow_empty = FALSE, allow_blank = FALSE)
+  raw <- rword_diff_script_bindings_json(
+    file,
+    paste(old_src, collapse = "\n"),
+    paste(new_src, collapse = "\n")
+  )
   as.character(jsonlite::fromJSON(raw, simplifyVector = TRUE))
 }
 
@@ -31,7 +55,10 @@ rword_diff_bindings <- function(old_src, new_src, file = "script.R") {
 .apply_ide_edits <- function(norm_path, outcome) {
   ctx <- tryCatch(rstudioapi::getSourceEditorContext(), error = function(e) NULL)
   if (!is.null(ctx) && !is.null(ctx$path) && nzchar(ctx$path) &&
-      identical(normalizePath(ctx$path, winslash = "/", mustWork = FALSE), norm_path)) {
+      identical(
+        normalizePath(ctx$path, winslash = "/", mustWork = FALSE),
+        normalizePath(norm_path, winslash = "/", mustWork = FALSE)
+      )) {
     # Edits are pre-sorted descending by byte offset so sequential modifyRange calls stay valid
     for (ed in outcome$edits) {
       rng <- rstudioapi::document_range(
@@ -71,20 +98,23 @@ rword_apply_reverse_patch <- function(
   dry_run = FALSE,
   use_ide_buffer = TRUE
 ) {
-  stopifnot(file.exists(script_path), is.list(mutation))
-  norm_path <- normalizePath(script_path, winslash = "/", mustWork = TRUE)
+  norm_path <- normalizePath(.check_existing_file(script_path), winslash = "/", mustWork = TRUE)
+  if (!is.list(mutation)) {
+    cli::cli_abort("{.arg mutation} must be a named list describing a viewer mutation.")
+  }
   mut_json <- as.character(jsonlite::toJSON(mutation, auto_unbox = TRUE))
+  exp_hash <- .scalar_chr(expected_expr_hash, na_string = "")
 
-  can_use_ide <- isTRUE(use_ide_buffer) &&
-    !isTRUE(dry_run) &&
-    requireNamespace("rstudioapi", quietly = TRUE) &&
-    isTRUE(rstudioapi::isAvailable())
+  can_use_ide <- rlang::is_true(use_ide_buffer) &&
+    !rlang::is_true(dry_run) &&
+    rlang::is_installed("rstudioapi") &&
+    rlang::is_true(rstudioapi::isAvailable())
 
   raw <- rword_apply_viewer_mutation_json(
     norm_path,
     mut_json,
-    as.character(expected_expr_hash)[[1L]],
-    write_disk = !isTRUE(dry_run) && !can_use_ide
+    exp_hash,
+    write_disk = !rlang::is_true(dry_run) && !can_use_ide
   )
   outcome <- jsonlite::fromJSON(raw, simplifyVector = FALSE)
 
@@ -103,9 +133,9 @@ rword_apply_reverse_patch <- function(
 }
 
 .read_exact_utf8 <- function(path) {
-  sz <- file.info(path)$size
-  if (is.na(sz) || sz <= 0L) return("")
-  txt <- rawToChar(readBin(path, what = "raw", n = sz))
+  sz <- fs::file_info(path)$size
+  if (is.na(sz) || as.numeric(sz) <= 0) return("")
+  txt <- rawToChar(readBin(path, what = "raw", n = as.integer(sz)))
   Encoding(txt) <- "UTF-8"
   txt
 }
@@ -123,6 +153,10 @@ rword_apply_reverse_patch <- function(
 #'    and patches `script_path` via `rword_apply_reverse_patch()` while locking
 #'    computed statistical expressions against silent hardcoding.
 #'
+#' Note: Unlike copy-on-modify `rword_doc` (`RwordDoc`) values, an
+#' `rword_watcher` is an explicit reference-semantic handle to a running
+#' background `later` event loop and native filesystem watcher.
+#'
 #' @param script_path Path to the `.R` script generating the document.
 #' @param docx_path Target `.docx` path displayed in WordCraft.
 #' @param session Optional live `rword_session` from `rword_open()`.
@@ -137,7 +171,7 @@ rword_apply_reverse_patch <- function(
 #' @param poll_mutations_fn Optional callback function invoked on each tick to poll
 #'   viewer mutations with `(session, since_epoch, state)`. Defaults to polling
 #'   `rword_cmd(session, "poll_mutations", ...)` when a live `rword_session` is attached.
-#' @return An `rword_watcher` environment handle; stop it with `rword_stop_watch()`.
+#' @return An `rword_watcher` reference-semantic environment handle; stop it with `rword_stop_watch()`.
 #' @export
 rword_watch <- function(
   script_path,
@@ -149,31 +183,41 @@ rword_watch <- function(
   on_forward = NULL,
   poll_mutations_fn = NULL
 ) {
-  if (!requireNamespace("later", quietly = TRUE)) {
-    stop("Package 'later' is required for non-blocking rword_watch(). Install with install.packages('later').", call. = FALSE)
-  }
-  stopifnot(file.exists(script_path))
+  rlang::check_installed("later", reason = "for non-blocking rword_watch() event loops.")
+  norm_script <- normalizePath(.check_existing_file(script_path), winslash = "/", mustWork = TRUE)
+  .check_scalar_chr(docx_path, allow_empty = TRUE, allow_blank = TRUE)
+
   if (!is.null(on_forward) && !is.function(on_forward)) {
-    stop("`on_forward` must be NULL or a function.", call. = FALSE)
+    cli::cli_abort("{.arg on_forward} must be NULL or a function.")
   }
   if (!is.null(poll_mutations_fn) && !is.function(poll_mutations_fn)) {
-    stop("`poll_mutations_fn` must be NULL or a function.", call. = FALSE)
+    cli::cli_abort("{.arg poll_mutations_fn} must be NULL or a function.")
   }
-  norm_script <- normalizePath(script_path, winslash = "/", mustWork = TRUE)
+  if (!is.numeric(interval_sec) || length(interval_sec) != 1L || is.na(interval_sec) ||
+      !is.finite(interval_sec) || interval_sec <= 0) {
+    cli::cli_abort("{.arg interval_sec} must be a single finite positive number.")
+  }
+  if (is.null(debounce_ms) || length(debounce_ms) != 1L || !rlang::is_scalar_integerish(debounce_ms)) {
+    cli::cli_abort("{.arg debounce_ms} must be a non-negative integer.")
+  }
+  debounce_int <- vctrs::vec_cast(debounce_ms, integer())[[1L]]
+  if (is.na(debounce_int) || debounce_int < 0L) {
+    cli::cli_abort("{.arg debounce_ms} must be a non-negative integer.")
+  }
 
   watcher <- tryCatch(
-    RwordWatcher$start(norm_script, as.integer(debounce_ms)[[1L]]),
+    RwordWatcher$start(norm_script, debounce_int),
     error = function(e) NULL
   )
 
   state <- new.env(parent = emptyenv())
   state$active <- TRUE
   state$script_path <- norm_script
-  state$docx_path <- docx_path
+  state$docx_path <- if (nzchar(docx_path)) as.character(fs::path_norm(docx_path)) else ""
   state$session <- session
   state$interval_sec <- as.numeric(interval_sec)[[1L]]
-  state$debounce_ms <- as.integer(debounce_ms)[[1L]]
-  state$use_targets <- isTRUE(use_targets)
+  state$debounce_ms <- debounce_int
+  state$use_targets <- rlang::is_true(use_targets)
   state$on_forward <- on_forward
   state$poll_mutations_fn <- poll_mutations_fn
   state$watcher <- watcher
@@ -185,7 +229,13 @@ rword_watch <- function(
   state$suppressed_sha256 <- ""
 
   tick <- function() {
-    if (!isTRUE(state$active)) return(invisible(NULL))
+    if (!rlang::is_true(state$active)) return(invisible(NULL))
+    on.exit(
+      if (rlang::is_true(state$active)) {
+        later::later(tick, delay = state$interval_sec)
+      },
+      add = TRUE
+    )
 
     # 1. Forward Loop: drain OS watcher events (or fall back to SHA-256 polling)
     has_fs_event <- FALSE
@@ -198,9 +248,12 @@ rword_watch <- function(
     if (is.null(state$watcher) || has_fs_event) {
       cur_sha <- tryCatch(rword_file_sha256(state$script_path), error = function(e) state$last_sha256)
       if (!identical(cur_sha, state$last_sha256)) {
-        new_src <- .read_exact_utf8(state$script_path)
+        new_src <- tryCatch(.read_exact_utf8(state$script_path), error = function(e) NULL)
+        if (is.null(new_src)) {
+          return(invisible(NULL))
+        }
         is_echo <- if (!is.null(state$watcher)) {
-          isTRUE(tryCatch(
+          rlang::is_true(tryCatch(
             state$watcher$should_ignore_disk_event(state$script_path, new_src),
             error = function(e) FALSE
           ))
@@ -213,25 +266,54 @@ rword_watch <- function(
           state$last_sha256 <- cur_sha
           state$last_source <- new_src
         } else {
-          dirty <- tryCatch(rword_diff_bindings(state$last_source, new_src, state$script_path), error = function(e) character())
+          dirty <- tryCatch(
+            rword_diff_bindings(state$last_source, new_src, state$script_path),
+            error = function(e) character()
+          )
           state$last_source <- new_src
           state$last_sha256 <- cur_sha
           if (length(dirty) > 0L) {
             state$sync_epoch <- state$sync_epoch + 1L
             state$eval_count <- state$eval_count + 1L
-            message(sprintf("[rword sync epoch %d] Forward refresh dirty bindings: %s", state$sync_epoch, paste(dirty, collapse = ", ")))
-            if (isTRUE(state$use_targets) && requireNamespace("targets", quietly = TRUE) && file.exists("_targets.R")) {
+            cli::cli_inform(
+              "[rword sync epoch {state$sync_epoch}] Forward refresh dirty bindings: {.val {dirty}}"
+            )
+            if (rlang::is_true(state$use_targets) &&
+                rlang::is_installed("targets") &&
+                fs::file_exists("_targets.R")) {
               tryCatch(getExportedValue("targets", "tar_make")(), error = function(e) {
-                warning("[rword sync] targets::tar_make() error: ", conditionMessage(e), call. = FALSE)
+                cli::cli_warn("[rword sync] targets::tar_make() error: {conditionMessage(e)}")
               })
             }
             if (is.function(state$on_forward)) {
               tryCatch(.invoke_sync_hook(state$on_forward, list(state$script_path, dirty, state)), error = function(e) {
-                warning("[rword sync] Forward callback error: ", conditionMessage(e), call. = FALSE)
+                cli::cli_warn("[rword sync] Forward callback error: {conditionMessage(e)}")
               })
             } else {
-              tryCatch(source(state$script_path, local = new.env(parent = globalenv())), error = function(e) {
-                warning("[rword sync] Forward evaluation error: ", conditionMessage(e), call. = FALSE)
+              tryCatch({
+                run_env <- new.env(parent = globalenv())
+                if (nzchar(state$docx_path)) {
+                  run_env$rword_docx_path <- state$docx_path
+                }
+                before_sha <- if (nzchar(state$docx_path) && fs::file_exists(state$docx_path)) {
+                  rword_file_sha256(state$docx_path)
+                } else {
+                  ""
+                }
+                source(state$script_path, local = run_env)
+                after_sha <- if (nzchar(state$docx_path) && fs::file_exists(state$docx_path)) {
+                  rword_file_sha256(state$docx_path)
+                } else {
+                  ""
+                }
+                if (nzchar(state$docx_path) &&
+                    identical(before_sha, after_sha) &&
+                    exists("doc", envir = run_env, inherits = FALSE) &&
+                    (inherits(run_env$doc, "rword_doc") || inherits(run_env$doc, "RwordDoc"))) {
+                  rword_save(run_env$doc, state$docx_path)
+                }
+              }, error = function(e) {
+                cli::cli_warn("[rword sync] Forward evaluation error: {conditionMessage(e)}")
               })
             }
             if (!is.null(state$session) && inherits(state$session, "rword_session")) {
@@ -248,7 +330,7 @@ rword_watch <- function(
       resp <- tryCatch(
         .invoke_sync_hook(state$poll_mutations_fn, list(state$session, state$sync_epoch, state)),
         error = function(e) {
-          warning("[rword sync] Reverse poll error: ", conditionMessage(e), call. = FALSE)
+          cli::cli_warn("[rword sync] Reverse poll error: {conditionMessage(e)}")
           NULL
         }
       )
@@ -271,31 +353,34 @@ rword_watch <- function(
 
     if (!is.null(mutations) && length(mutations) > 0L) {
       for (mut in mutations) {
-        outcome <- rword_apply_reverse_patch(state$script_path, mut)
-        if (identical(outcome$status, "applied")) {
-          state$reverse_count <- state$reverse_count + 1L
-          new_ep <- suppressWarnings(as.integer(outcome$new_epoch))
-          if (length(new_ep) != 1L || is.na(new_ep) || new_ep <= state$sync_epoch) {
-            state$sync_epoch <- state$sync_epoch + 1L
-          } else {
-            state$sync_epoch <- new_ep
-          }
-          state$suppressed_sha256 <- outcome$new_file_sha256
-          if (!is.null(state$watcher) && !is.null(outcome$new_source)) {
-            tryCatch(
-              state$watcher$record_reverse_write(state$script_path, outcome$new_source),
-              error = function(e) NULL
+        tryCatch({
+          outcome <- rword_apply_reverse_patch(state$script_path, mut)
+          if (identical(outcome$status, "applied")) {
+            state$reverse_count <- state$reverse_count + 1L
+            new_ep <- suppressWarnings(as.integer(outcome$new_epoch))
+            if (length(new_ep) != 1L || is.na(new_ep) || new_ep <= state$sync_epoch) {
+              state$sync_epoch <- state$sync_epoch + 1L
+            } else {
+              state$sync_epoch <- new_ep
+            }
+            state$suppressed_sha256 <- .scalar_chr(outcome$new_file_sha256, na_string = "")
+            if (!is.null(state$watcher) && !is.null(outcome$new_source)) {
+              tryCatch(
+                state$watcher$record_reverse_write(state$script_path, outcome$new_source),
+                error = function(e) NULL
+              )
+            }
+            cli::cli_inform(
+              "[rword sync epoch {state$sync_epoch}] Reverse-patched {.val {outcome$binding_id}} back to {.file {basename(state$script_path)}}"
             )
+          } else if (identical(outcome$status, "locked_review_note")) {
+            cli::cli_inform(c("!" = "[rword sync LOCKED] {outcome$suggested_comment}"))
           }
-          message(sprintf("[rword sync epoch %d] Reverse-patched '%s' back to %s", state$sync_epoch, outcome$binding_id, basename(state$script_path)))
-        } else if (identical(outcome$status, "locked_review_note")) {
-          message(sprintf("[rword sync LOCKED] %s", outcome$suggested_comment))
-        }
+        }, error = function(e) {
+          cli::cli_warn("[rword sync] Reverse patch error: {conditionMessage(e)}")
+          NULL
+        })
       }
-    }
-
-    if (isTRUE(state$active)) {
-      later::later(tick, delay = state$interval_sec)
     }
   }
 
@@ -310,7 +395,9 @@ rword_watch <- function(
 #' @return Invisibly returns `watcher`.
 #' @export
 rword_stop_watch <- function(watcher) {
-  stopifnot(inherits(watcher, "rword_watcher"))
+  if (!inherits(watcher, "rword_watcher")) {
+    cli::cli_abort("{.arg watcher} must be an {.cls rword_watcher} handle.")
+  }
   watcher$active <- FALSE
   watcher$watcher <- NULL
   invisible(watcher)
@@ -323,7 +410,7 @@ rword_stop_watch <- function(watcher) {
 #' @return Invisibly returns `x`.
 #' @export
 print.rword_watcher <- function(x, ...) {
-  status <- if (isTRUE(x$active)) "watching" else "stopped"
+  status <- if (rlang::is_true(x$active)) "watching" else "stopped"
   cat(sprintf("<rword_watcher [%s] epoch=%d script=%s>\n", status, x$sync_epoch, basename(x$script_path)))
   invisible(x)
 }

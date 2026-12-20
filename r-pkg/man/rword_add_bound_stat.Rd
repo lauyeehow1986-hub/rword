@@ -7,7 +7,7 @@
 rword_add_bound_stat(doc, binding_id, text, alias = binding_id)
 }
 \arguments{
-\item{doc}{An \code{rword_doc} object.}
+\item{doc}{An \code{rword_doc} (\code{RwordDoc}) object.}
 
 \item{binding_id}{Unique identifier for this statistical region.}
 
@@ -16,7 +16,7 @@ rword_add_bound_stat(doc, binding_id, text, alias = binding_id)
 \item{alias}{Human-readable label shown on the Content Control in Word/WordCraft.}
 }
 \value{
-Invisibly returns \code{doc} for pipe chaining (\verb{|>}).
+A new \code{rword_doc} (\code{RwordDoc}) object (copy-on-modify).
 }
 \description{
 Wraps computed R statistics in a tagged OOXML Content Control so subsequent

@@ -1,31 +1,46 @@
+#' Validate a positive finite numeric scalar
+#'
+#' @param x Numeric scalar to check.
+#' @param arg Argument name for error reporting.
+#' @param call Caller environment for `cli::cli_abort()`.
+#' @return Validated numeric scalar.
+#' @noRd
+.check_positive_scalar <- function(x, arg = rlang::caller_arg(x), call = rlang::caller_env()) {
+  if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) || x <= 0) {
+    cli::cli_abort("{.arg {arg}} must be a single finite positive number.", call = call)
+  }
+  as.numeric(x)[[1L]]
+}
+
 #' Convert inches to exact integer typographic EMUs (914,400 EMU per inch)
 #'
 #' @param inches Positive finite numeric scalar dimension in inches.
+#' @param arg Argument name for error reporting.
+#' @param call Caller environment for `cli::cli_abort()`.
 #' @return Numeric scalar representing exact rounded integer EMUs.
 #' @noRd
-.inches_to_emu <- function(inches) {
-  if (!is.numeric(inches) || length(inches) != 1L || is.na(inches) || !is.finite(inches) || inches <= 0) {
-    stop("Dimension in inches must be a single finite positive number.", call. = FALSE)
-  }
-  as.numeric(round(as.numeric(inches)[[1L]] * 914400))
+.inches_to_emu <- function(inches, arg = rlang::caller_arg(inches), call = rlang::caller_env()) {
+  val <- .check_positive_scalar(inches, arg = arg, call = call)
+  as.numeric(round(val * 914400))
 }
 
-.validate_binding_id <- function(binding_id) {
-  if (!is.character(binding_id) || length(binding_id) != 1L || is.na(binding_id) || !nzchar(binding_id)) {
-    stop("`binding_id` must be a single non-empty character string.", call. = FALSE)
-  }
-  binding_id[[1L]]
+.validate_binding_id <- function(binding_id, call = rlang::caller_env()) {
+  .check_scalar_chr(
+    binding_id,
+    arg = "binding_id",
+    allow_empty = FALSE,
+    allow_blank = FALSE,
+    call = call
+  )
+  as.character(binding_id)[[1L]]
 }
 
-.validate_rword_doc <- function(doc) {
-  if (!(inherits(doc, "rword_doc") || inherits(doc, "RwordDoc"))) {
-    stop("`doc` must be an `RwordDoc` object.", call. = FALSE)
-  }
-  invisible(doc)
+.validate_rword_doc <- function(doc, call = rlang::caller_env()) {
+  .check_rword_doc(doc, call = call)
 }
 
 .open_png_device <- function(file, width_in, height_in, dpi) {
-  if (requireNamespace("ragg", quietly = TRUE)) {
+  if (rlang::is_installed("ragg")) {
     ragg::agg_png(file, width = width_in, height = height_in, units = "in", res = dpi)
   } else {
     grDevices::png(file, width = width_in, height = height_in, units = "in", res = dpi)
@@ -33,13 +48,10 @@
 }
 
 .open_svg_device <- function(file, width_in, height_in, font_family = "Liberation Sans") {
-  if (!requireNamespace("svglite", quietly = TRUE)) {
-    stop(
-      "Package 'svglite' is required to render SVG graphics. ",
-      "Install it with install.packages('svglite') or use format = 'png'.",
-      call. = FALSE
-    )
-  }
+  rlang::check_installed(
+    "svglite",
+    reason = "to render SVG graphics (or use format = 'png')."
+  )
   has_system_fonts <- "system_fonts" %in% names(formals(svglite::svglite))
   if (has_system_fonts && !is.null(font_family) && nzchar(font_family)) {
     open_with_font <- function() {
@@ -91,27 +103,25 @@
   format = c("png", "svg"),
   font_family = "Liberation Sans"
 ) {
-  format <- match.arg(format)
-  .inches_to_emu(width_in)
-  .inches_to_emu(height_in)
-  if (!is.numeric(dpi) || length(dpi) != 1L || is.na(dpi) || !is.finite(dpi) || dpi <= 0) {
-    stop("`dpi` must be a single finite positive number.", call. = FALSE)
-  }
+  format <- rlang::arg_match(format)
+  .inches_to_emu(width_in, arg = "width_in")
+  .inches_to_emu(height_in, arg = "height_in")
+  .check_positive_scalar(dpi, arg = "dpi")
 
-  if (is.character(plot) && length(plot) == 1L && !is.na(plot) && file.exists(plot)) {
+  if (is.character(plot) && length(plot) == 1L && !is.na(plot) && fs::file_exists(plot)) {
     return(list(
-      path = normalizePath(plot, winslash = "/", mustWork = TRUE),
+      path = as.character(fs::path_norm(fs::path_abs(plot))),
       temporary = FALSE
     ))
   }
   if (is.character(plot)) {
-    stop("Plot image path does not exist or is invalid.", call. = FALSE)
+    cli::cli_abort("Plot image path does not exist or is invalid.")
   }
 
   if (identical(format, "png")) {
-    file <- tempfile(fileext = ".png")
-    if ((inherits(plot, "ggplot") || inherits(plot, "gg")) && requireNamespace("ggplot2", quietly = TRUE)) {
-      dev <- if (requireNamespace("ragg", quietly = TRUE)) ragg::agg_png else NULL
+    file <- as.character(fs::file_temp(ext = "png"))
+    if ((inherits(plot, "ggplot") || inherits(plot, "gg")) && rlang::is_installed("ggplot2")) {
+      dev <- if (rlang::is_installed("ragg")) ragg::agg_png else NULL
       ggplot2::ggsave(
         filename = file,
         plot = plot,
@@ -133,7 +143,7 @@
     return(list(path = file, temporary = TRUE))
   }
 
-  file <- tempfile(fileext = ".svg")
+  file <- as.character(fs::file_temp(ext = "svg"))
   .open_svg_device(file, width_in = width_in, height_in = height_in, font_family = font_family)
   dev_num <- grDevices::dev.cur()
   on.exit({
@@ -154,10 +164,11 @@
 #' Renders `plot` at print DPI (preferring `ragg::agg_png` for PNG and
 #' `svglite::svglite` for SVG when installed), converts physical dimensions to
 #' exact integer EMUs (`round(inches * 914400)`), and embeds the DrawingML image
-#' inside a tagged Content Control (`rword:binding:<binding_id>`). When `plot`
-#' is `NULL`, inserts a bound placeholder text caption for AST-only workflows.
+#' inside a tagged Content Control (`rword:binding:<binding_id>`) using
+#' copy-on-modify semantics. When `plot` is `NULL`, inserts a bound placeholder
+#' text caption for AST-only workflows.
 #'
-#' @param doc An `RwordDoc` object.
+#' @param doc An `rword_doc` (`RwordDoc`) object.
 #' @param binding_id Unique binding identifier (e.g. `"fig_survival_km"`).
 #' @param plot A `ggplot` object, zero-argument plotting function, existing image
 #'   file path, or `NULL` to insert a placeholder caption only.
@@ -167,7 +178,7 @@
 #' @param format Output image format (`"png"` or `"svg"`).
 #' @param alias Human-readable label shown on the Content Control.
 #' @param alt_text Alternative text description stored on the embedded image.
-#' @return Invisibly returns `doc` for pipe chaining (`|>`).
+#' @return A new `rword_doc` (`RwordDoc`) object (copy-on-modify).
 #' @export
 rword_add_plot <- function(
   doc,
@@ -180,14 +191,15 @@ rword_add_plot <- function(
   alias = binding_id,
   alt_text = alias
 ) {
-  .validate_rword_doc(doc)
+  .check_rword_doc(doc)
   binding_id <- .validate_binding_id(binding_id)
-  format <- match.arg(format)
-  width_emu <- .inches_to_emu(width_in)
-  height_emu <- .inches_to_emu(height_in)
+  format <- rlang::arg_match(format)
+  width_emu <- .inches_to_emu(width_in, arg = "width_in")
+  height_emu <- .inches_to_emu(height_in, arg = "height_in")
+  dpi_val <- .check_positive_scalar(dpi, arg = "dpi")
 
-  if (is.null(alias)) alias <- binding_id
-  if (is.null(alt_text)) alt_text <- alias
+  al <- .scalar_chr(alias, na_string = binding_id)
+  alt <- .scalar_chr(alt_text, na_string = al)
 
   if (is.null(plot)) {
     caption <- sprintf(
@@ -195,34 +207,34 @@ rword_add_plot <- function(
       binding_id,
       as.numeric(width_in)[[1L]],
       as.numeric(height_in)[[1L]],
-      as.integer(dpi)
+      as.integer(dpi_val)
     )
-    doc$add_bound_stat(binding_id, caption, as.character(alias)[[1L]])
-    return(invisible(doc))
+    return(.as_rword_doc(doc$add_bound_stat(binding_id, caption, al)))
   }
 
   rendered <- .render_plot_to_file(
     plot = plot,
     width_in = width_in,
     height_in = height_in,
-    dpi = dpi,
+    dpi = dpi_val,
     format = format
   )
-  on.exit({
-    if (isTRUE(rendered$temporary) && file.exists(rendered$path)) {
-      unlink(rendered$path)
+  withr::defer({
+    if (rlang::is_true(rendered$temporary) && fs::file_exists(rendered$path)) {
+      fs::file_delete(rendered$path)
     }
-  }, add = TRUE)
+  })
 
-  doc$add_bound_image(
-    binding_id,
-    as.character(alias)[[1L]],
-    rendered$path,
-    width_emu,
-    height_emu,
-    as.character(alt_text)[[1L]]
+  .as_rword_doc(
+    doc$add_bound_image(
+      binding_id,
+      al,
+      rendered$path,
+      width_emu,
+      height_emu,
+      alt
+    )
   )
-  invisible(doc)
 }
 
 #' Render an R plot and push it straight into the active WordCraft window
@@ -244,11 +256,11 @@ rword_send_plot <- function(
   format = c("png", "svg")
 ) {
   if (!inherits(session, "rword_session")) {
-    stop("`session` must be an `rword_session` created by `rword_open()`.", call. = FALSE)
+    cli::cli_abort("{.arg session} must be an {.cls rword_session} created by {.fn rword_open}.")
   }
-  format <- match.arg(format)
-  width_emu <- .inches_to_emu(width_in)
-  height_emu <- .inches_to_emu(height_in)
+  format <- rlang::arg_match(format)
+  width_emu <- .inches_to_emu(width_in, arg = "width_in")
+  height_emu <- .inches_to_emu(height_in, arg = "height_in")
 
   rendered <- .render_plot_to_file(
     plot = plot,
@@ -276,9 +288,9 @@ rword_send_plot <- function(
 #'
 #' Opens an SVG (`svglite`) or PNG (`ragg` / `grDevices`) graphics device bound
 #' to `doc`. Draw base R or grid graphics onto the device, then close and embed
-#' into `doc` with `rword_dev_off()`.
+#' into a new `rword_doc` with `rword_dev_off()`.
 #'
-#' @param doc An `RwordDoc` object.
+#' @param doc An `rword_doc` (`RwordDoc`) object.
 #' @param binding_id Unique binding identifier for the `<w:sdt>` Content Control.
 #' @param width_in Width in inches (default `6`).
 #' @param height_in Height in inches (default `4`).
@@ -300,89 +312,91 @@ rword_device <- function(
   alias = binding_id,
   alt_text = alias
 ) {
-  .validate_rword_doc(doc)
+  .check_rword_doc(doc)
   binding_id <- .validate_binding_id(binding_id)
-  format <- match.arg(format)
-  width_emu <- .inches_to_emu(width_in)
-  height_emu <- .inches_to_emu(height_in)
-  if (!is.numeric(dpi) || length(dpi) != 1L || is.na(dpi) || !is.finite(dpi) || dpi <= 0) {
-    stop("`dpi` must be a single finite positive number.", call. = FALSE)
-  }
+  format <- rlang::arg_match(format)
+  width_emu <- .inches_to_emu(width_in, arg = "width_in")
+  height_emu <- .inches_to_emu(height_in, arg = "height_in")
+  dpi_val <- .check_positive_scalar(dpi, arg = "dpi")
 
-  if (is.null(alias)) alias <- binding_id
-  if (is.null(alt_text)) alt_text <- alias
+  al <- .scalar_chr(alias, na_string = binding_id)
+  alt <- .scalar_chr(alt_text, na_string = al)
+  ff <- .scalar_chr(font_family, na_string = "Liberation Sans")
 
-  file <- tempfile(fileext = paste0(".", format))
+  file <- as.character(fs::file_temp(ext = format))
   if (identical(format, "svg")) {
-    .open_svg_device(file, width_in = width_in, height_in = height_in, font_family = font_family)
+    .open_svg_device(file, width_in = width_in, height_in = height_in, font_family = ff)
   } else {
-    .open_png_device(file, width_in = width_in, height_in = height_in, dpi = dpi)
+    .open_png_device(file, width_in = width_in, height_in = height_in, dpi = dpi_val)
   }
 
   dev <- new.env(parent = emptyenv())
   dev$doc <- doc
   dev$binding_id <- binding_id
-  dev$alias <- as.character(alias)[[1L]]
-  dev$alt_text <- as.character(alt_text)[[1L]]
+  dev$alias <- al
+  dev$alt_text <- alt
   dev$file <- file
   dev$format <- format
   dev$width_in <- as.numeric(width_in)[[1L]]
   dev$height_in <- as.numeric(height_in)[[1L]]
   dev$width_emu <- width_emu
   dev$height_emu <- height_emu
-  dev$dpi <- as.numeric(dpi)[[1L]]
-  dev$font_family <- as.character(font_family)[[1L]]
+  dev$dpi <- dpi_val
+  dev$font_family <- ff
   dev$dev_num <- as.integer(grDevices::dev.cur())
   dev$closed <- FALSE
   class(dev) <- "rword_device"
   dev
 }
 
-#' Close an `rword_device` and embed its rendered figure into the bound `RwordDoc`
+#' Close an `rword_device` and embed its rendered figure into a new `rword_doc`
 #'
 #' @param dev An `rword_device` handle created by `rword_device()`.
-#' @return Invisibly returns the bound `RwordDoc` object.
+#' @return Invisibly returns the updated copy-on-modify `rword_doc` (`RwordDoc`) object.
 #' @export
 rword_dev_off <- function(dev) {
   if (!inherits(dev, "rword_device")) {
-    stop("`dev` must be an `rword_device` object.", call. = FALSE)
+    cli::cli_abort("{.arg dev} must be an {.cls rword_device} object.")
   }
-  if (isTRUE(dev$closed)) {
+  if (rlang::is_true(dev$closed)) {
     return(invisible(dev$doc))
   }
 
-  on.exit({
-    if (!is.null(dev$file) && file.exists(dev$file)) {
-      unlink(dev$file)
+  withr::defer({
+    if (!is.null(dev$file) && fs::file_exists(dev$file)) {
+      fs::file_delete(dev$file)
     }
     dev$closed <- TRUE
-  }, add = TRUE)
+  })
 
   if (dev$dev_num %in% grDevices::dev.list()) {
     grDevices::dev.off(dev$dev_num)
   }
 
-  if (!file.exists(dev$file)) {
-    stop("Rendered graphics device output file does not exist: ", dev$file, call. = FALSE)
+  if (!fs::file_exists(dev$file)) {
+    cli::cli_abort("Rendered graphics device output file does not exist: {.path {dev$file}}.")
   }
 
-  dev$doc$add_bound_image(
-    dev$binding_id,
-    dev$alias,
-    dev$file,
-    dev$width_emu,
-    dev$height_emu,
-    dev$alt_text
+  dev$doc <- .as_rword_doc(
+    dev$doc$add_bound_image(
+      dev$binding_id,
+      dev$alias,
+      dev$file,
+      dev$width_emu,
+      dev$height_emu,
+      dev$alt_text
+    )
   )
   invisible(dev$doc)
 }
 
 #' Evaluate plotting expressions on a temporary `rword_device` and embed into `doc`
 #'
-#' Opens an `rword_device()`, guarantees closure and embedding via `on.exit()`,
-#' evaluates `expr`, and returns `doc` invisibly for pipe chaining.
+#' Opens an `rword_device()`, guarantees closure via `on.exit()`, evaluates
+#' `expr`, and returns the new copy-on-modify `rword_doc` invisibly for pipe
+#' chaining.
 #'
-#' @param doc An `RwordDoc` object.
+#' @param doc An `rword_doc` (`RwordDoc`) object.
 #' @param binding_id Unique binding identifier for the `<w:sdt>` Content Control.
 #' @param expr R plotting expression(s) to evaluate while the device is active.
 #' @param width_in Width in inches (default `6`).
@@ -392,7 +406,7 @@ rword_dev_off <- function(dev) {
 #' @param font_family Sans-serif font family for `"svg"` output (default `"Liberation Sans"`).
 #' @param alias Human-readable label shown on the Content Control.
 #' @param alt_text Alternative text description stored on the embedded image.
-#' @return Invisibly returns `doc` for pipe chaining (`|>`).
+#' @return Invisibly returns the updated copy-on-modify `rword_doc` (`RwordDoc`) object.
 #' @export
 rword_with_device <- function(
   doc,
@@ -406,7 +420,7 @@ rword_with_device <- function(
   alias = binding_id,
   alt_text = alias
 ) {
-  format <- match.arg(format)
+  format <- rlang::arg_match(format)
   dev <- rword_device(
     doc = doc,
     binding_id = binding_id,
@@ -418,9 +432,14 @@ rword_with_device <- function(
     alias = alias,
     alt_text = alt_text
   )
-  on.exit(rword_dev_off(dev), add = TRUE)
+  on.exit({
+    if (!rlang::is_true(dev$closed)) {
+      tryCatch(rword_dev_off(dev), error = function(e) NULL)
+    }
+  }, add = TRUE)
   force(expr)
-  invisible(doc)
+  out_doc <- rword_dev_off(dev)
+  invisible(out_doc)
 }
 
 #' Print summary of an `rword_device` handle
@@ -430,7 +449,7 @@ rword_with_device <- function(
 #' @return Invisibly returns `x`.
 #' @export
 print.rword_device <- function(x, ...) {
-  status <- if (isTRUE(x$closed)) "closed" else "open"
+  status <- if (rlang::is_true(x$closed)) "closed" else "open"
   cat(sprintf(
     "<rword_device [%s] binding='%s' format=%s %.2fx%.2f in (%.0f x %.0f EMU) dev=%d>\n",
     status,

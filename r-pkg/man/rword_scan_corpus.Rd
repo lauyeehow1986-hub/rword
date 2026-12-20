@@ -4,7 +4,7 @@
 \alias{rword_scan_corpus}
 \title{Scan a batch of \code{.docx} files in parallel using Rust \code{rayon} + \code{regex}}
 \usage{
-rword_scan_corpus(paths, pattern = "", details = FALSE, as_tibble = FALSE)
+rword_scan_corpus(paths, pattern = "", details = FALSE, as_tibble = TRUE)
 }
 \arguments{
 \item{paths}{Character vector of \code{.docx} file paths.}
@@ -15,12 +15,13 @@ rword_scan_corpus(paths, pattern = "", details = FALSE, as_tibble = FALSE)
 \code{CorpusScanBundle} list (\code{rows}, \code{summary_table}, \code{tables}, \code{redlines},
 \code{bindings}, \code{regex_matches}). Defaults to \code{FALSE}.}
 
-\item{as_tibble}{Logical; if \code{TRUE} and the \code{tibble} package is installed,
-converts returned \code{data.frame}s to \code{tbl_df} tibbles.}
+\item{as_tibble}{Logical; if \code{TRUE} (default), converts returned \code{data.frame}s
+to \code{tbl_df} tibbles.}
 }
 \value{
-A \code{data.frame} (or tibble) of per-document counts and SHA-256 digests
-when \code{details = FALSE}, or a named \code{CorpusScanBundle} list when \code{details = TRUE}.
+A \code{tibble} (or \code{data.frame} when \code{as_tibble = FALSE}) of per-document
+counts and SHA-256 digests when \code{details = FALSE}, or a named
+\code{CorpusScanBundle} list when \code{details = TRUE}.
 }
 \description{
 Scan a batch of \code{.docx} files in parallel using Rust \code{rayon} + \code{regex}

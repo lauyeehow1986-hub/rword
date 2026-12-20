@@ -1,15 +1,15 @@
-.inches_to_twips <- function(inches) {
+.inches_to_twips <- function(inches, call = rlang::caller_env()) {
   vals <- suppressWarnings(as.numeric(inches))
   if (length(vals) == 0L || any(!is.finite(vals)) || any(vals <= 0)) {
-    stop("`inches` must contain finite positive numeric values.", call. = FALSE)
+    cli::cli_abort("{.arg inches} must contain finite positive numeric values.", call = call)
   }
   as.integer(pmax(1L, round(vals * 1440)))
 }
 
-.equal_twips_widths <- function(n_cols, total_twips = 9360L) {
+.equal_twips_widths <- function(n_cols, total_twips = 9360L, call = rlang::caller_env()) {
   n <- suppressWarnings(as.integer(n_cols)[[1L]])
   if (is.na(n) || n < 1L) {
-    stop("Table must have at least one column (`ncol >= 1L`).", call. = FALSE)
+    cli::cli_abort("Table must have at least one column ({.code ncol >= 1L}).", call = call)
   }
   total <- as.integer(total_twips)[[1L]]
   base <- total %/% n
@@ -124,10 +124,18 @@
   )
 }
 
-.new_rword_table_spec <- function(column_widths_twips, rows, style_id = "TableGrid") {
+.new_rword_table_spec <- function(
+  column_widths_twips,
+  rows,
+  style_id = "TableGrid",
+  call = rlang::caller_env()
+) {
   widths <- as.integer(column_widths_twips)
   if (length(widths) < 1L || anyNA(widths) || any(widths < 1L)) {
-    stop("`column_widths_twips` must contain at least one positive integer width.", call. = FALSE)
+    cli::cli_abort(
+      "{.arg column_widths_twips} must contain at least one positive integer width.",
+      call = call
+    )
   }
   structure(
     list(
@@ -139,9 +147,9 @@
   )
 }
 
-.table_spec_to_json <- function(spec) {
+.table_spec_to_json <- function(spec, call = rlang::caller_env()) {
   if (!inherits(spec, "rword_table_spec")) {
-    stop("`spec` must be an `rword_table_spec` object.", call. = FALSE)
+    cli::cli_abort("{.arg spec} must be an {.cls rword_table_spec} object.", call = call)
   }
   payload <- unclass(spec)
   # Wrap widths in a list so length-1 vectors stay JSON arrays under auto_unbox = TRUE.
@@ -169,9 +177,17 @@ as_rword_table <- function(x, na_string = "", ...) {
 #' @export
 as_rword_table.default <- function(x, na_string = "", ...) {
   if (is.null(x)) {
-    stop("`x` must be a non-NULL tabular object.", call. = FALSE)
+    cli::cli_abort("{.arg x} must be a non-NULL tabular object.")
   }
-  df <- as.data.frame(x, stringsAsFactors = FALSE)
+  df <- tryCatch(
+    as.data.frame(x, stringsAsFactors = FALSE),
+    error = function(e) {
+      cli::cli_abort(
+        "{.arg x} must be a {.cls data.frame} or coercible tabular object.",
+        parent = e
+      )
+    }
+  )
   as_rword_table.data.frame(df, na_string = na_string, ...)
 }
 
@@ -179,11 +195,11 @@ as_rword_table.default <- function(x, na_string = "", ...) {
 #' @export
 as_rword_table.data.frame <- function(x, na_string = "", ...) {
   if (!is.data.frame(x)) {
-    stop("`x` must be a `data.frame`.", call. = FALSE)
+    cli::cli_abort("{.arg x} must be a {.cls data.frame}.")
   }
   ncols <- ncol(x)
   if (ncols < 1L) {
-    stop("`x` must have at least one column (`ncol(x) >= 1L`).", call. = FALSE)
+    cli::cli_abort("{.arg x} must have at least one column ({.code ncol(x) >= 1L}).")
   }
   na_fallback <- .scalar_chr(na_string, na_string = "")
   widths <- .equal_twips_widths(ncols, 9360L)
@@ -317,9 +333,7 @@ as_rword_table.tbl_df <- function(x, na_string = "", ...) {
 #' @rdname as_rword_table
 #' @export
 as_rword_table.gt_tbl <- function(x, na_string = "", ...) {
-  if (!requireNamespace("gt", quietly = TRUE)) {
-    stop("Package 'gt' is required to convert `gt_tbl` objects.", call. = FALSE)
-  }
+  rlang::check_installed("gt", reason = "to convert `gt_tbl` objects.")
   na_fallback <- .scalar_chr(na_string, na_string = "")
   data_df <- x[["_data"]]
   boxhead <- x[["_boxhead"]]
@@ -342,12 +356,12 @@ as_rword_table.gt_tbl <- function(x, na_string = "", ...) {
     )
     vis_bh$column_label <- as.list(colnames(data_df))
   } else {
-    stop("`gt_tbl` object has no visible columns.", call. = FALSE)
+    cli::cli_abort("{.cls gt_tbl} object has no visible columns.")
   }
 
   ncols <- nrow(vis_bh)
   if (ncols < 1L) {
-    stop("`gt_tbl` object has no visible columns.", call. = FALSE)
+    cli::cli_abort("{.cls gt_tbl} object has no visible columns.")
   }
 
   vis_vars <- as.character(vis_bh$var)
@@ -623,9 +637,7 @@ as_rword_table.gt_tbl <- function(x, na_string = "", ...) {
 #' @rdname as_rword_table
 #' @export
 as_rword_table.flextable <- function(x, na_string = "", ...) {
-  if (!requireNamespace("flextable", quietly = TRUE)) {
-    stop("Package 'flextable' is required to convert `flextable` objects.", call. = FALSE)
-  }
+  rlang::check_installed("flextable", reason = "to convert `flextable` objects.")
   na_fallback <- .scalar_chr(na_string, na_string = "")
   col_keys <- as.character(x$col_keys)
   ncols <- length(col_keys)
@@ -634,7 +646,7 @@ as_rword_table.flextable <- function(x, na_string = "", ...) {
     col_keys <- paste0("V", seq_len(ncols))
   }
   if (ncols < 1L) {
-    stop("`flextable` object has no columns.", call. = FALSE)
+    cli::cli_abort("{.cls flextable} object has no columns.")
   }
 
   cw <- x$body$colwidths
@@ -668,10 +680,10 @@ as_rword_table.flextable <- function(x, na_string = "", ...) {
   trimws(parts)
 }
 
-.parse_kable_pipe <- function(lines, na_fallback) {
+.parse_kable_pipe <- function(lines, na_fallback, call = rlang::caller_env()) {
   non_empty <- lines[nzchar(trimws(lines))]
   if (length(non_empty) == 0L) {
-    stop("`knitr_kable` pipe table contains no rows.", call. = FALSE)
+    cli::cli_abort("{.cls knitr_kable} pipe table contains no rows.", call = call)
   }
   parsed <- lapply(non_empty, .split_kable_pipe_row)
   is_sep <- vapply(parsed, function(cells) {
@@ -728,15 +740,15 @@ as_rword_table.flextable <- function(x, na_string = "", ...) {
     lapply(hdr_rows, make_row, is_hdr = TRUE),
     lapply(body_rows, make_row, is_hdr = FALSE)
   )
-  .new_rword_table_spec(.equal_twips_widths(ncols, 9360L), rows)
+  .new_rword_table_spec(.equal_twips_widths(ncols, 9360L, call = call), rows, call = call)
 }
 
-.parse_kable_simple <- function(lines, na_fallback) {
+.parse_kable_simple <- function(lines, na_fallback, call = rlang::caller_env()) {
   non_empty <- lines[nzchar(trimws(lines))]
   ruler_mask <- grepl("^\\s*-+(\\s+-+)*\\s*$", non_empty)
   ruler_idx <- which(ruler_mask)
   if (length(ruler_idx) == 0L) {
-    stop("Could not locate column ruler in `simple` kable output.", call. = FALSE)
+    cli::cli_abort("Could not locate column ruler in {.val simple} kable output.", call = call)
   }
   ruler_pos <- ruler_idx[[1L]]
   ruler <- non_empty[[ruler_pos]]
@@ -797,17 +809,15 @@ as_rword_table.flextable <- function(x, na_string = "", ...) {
     lapply(hdr_mat, make_row, is_hdr = TRUE),
     lapply(body_mat, make_row, is_hdr = FALSE)
   )
-  .new_rword_table_spec(.equal_twips_widths(ncols, 9360L), rows)
+  .new_rword_table_spec(.equal_twips_widths(ncols, 9360L, call = call), rows, call = call)
 }
 
-.parse_kable_html <- function(lines, na_fallback) {
-  if (!requireNamespace("xml2", quietly = TRUE)) {
-    stop("Package 'xml2' is required to parse HTML `knitr_kable` tables.", call. = FALSE)
-  }
+.parse_kable_html <- function(lines, na_fallback, call = rlang::caller_env()) {
+  rlang::check_installed("xml2", reason = "to parse HTML `knitr_kable` tables.", call = call)
   doc <- xml2::read_html(paste(lines, collapse = "\n"))
   tr_nodes <- xml2::xml_find_all(doc, ".//tr")
   if (length(tr_nodes) == 0L) {
-    stop("HTML `knitr_kable` contains no `<tr>` rows.", call. = FALSE)
+    cli::cli_abort("HTML {.cls knitr_kable} contains no {.code <tr>} rows.", call = call)
   }
 
   rows <- vector("list", length(tr_nodes))
@@ -855,7 +865,7 @@ as_rword_table.flextable <- function(x, na_string = "", ...) {
   }
 
   ncols <- max(1L, max(row_col_counts))
-  .new_rword_table_spec(.equal_twips_widths(ncols, 9360L), rows)
+  .new_rword_table_spec(.equal_twips_widths(ncols, 9360L, call = call), rows, call = call)
 }
 
 #' @rdname as_rword_table
@@ -890,4 +900,179 @@ print.rword_table_spec <- function(x, ...) {
   style_id <- if (is.null(x$style_id)) "TableGrid" else x$style_id
   cat(sprintf("<rword_table_spec rows=%d cols=%d style=%s>\n", n_rows, n_cols, style_id))
   invisible(x)
+}
+
+.is_default_cols_quo <- function(cols_quo, is_missing) {
+  if (isTRUE(is_missing)) {
+    return(TRUE)
+  }
+  expr <- rlang::quo_get_expr(cols_quo)
+  identical(expr, quote(tidyselect::everything())) ||
+    identical(expr, quote(everything()))
+}
+
+# S3 methods for rword_add_table() --------------------------------------------
+
+#' @rdname rword_add_table
+#' @export
+rword_add_table.gt_tbl <- function(
+  doc,
+  data,
+  cols = tidyselect::everything(),
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  .check_rword_doc(doc)
+  .validate_max_rows(max_rows)
+  spec <- as_rword_table(data, na_string = na_string, ...)
+  .as_rword_doc(doc$add_table_spec_json(.table_spec_to_json(spec)))
+}
+
+#' @rdname rword_add_table
+#' @export
+rword_add_table.flextable <- function(
+  doc,
+  data,
+  cols = tidyselect::everything(),
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  .check_rword_doc(doc)
+  .validate_max_rows(max_rows)
+  spec <- as_rword_table(data, na_string = na_string, ...)
+  .as_rword_doc(doc$add_table_spec_json(.table_spec_to_json(spec)))
+}
+
+#' @rdname rword_add_table
+#' @export
+rword_add_table.knitr_kable <- function(
+  doc,
+  data,
+  cols = tidyselect::everything(),
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  .check_rword_doc(doc)
+  .validate_max_rows(max_rows)
+  spec <- as_rword_table(data, na_string = na_string, ...)
+  .as_rword_doc(doc$add_table_spec_json(.table_spec_to_json(spec)))
+}
+
+#' @rdname rword_add_table
+#' @export
+rword_add_table.default <- function(
+  doc,
+  data,
+  cols = tidyselect::everything(),
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  .check_rword_doc(doc)
+  .validate_max_rows(max_rows)
+  if (is.null(data)) {
+    cli::cli_abort("{.arg data} must be a non-NULL tabular object.")
+  }
+  cols_quo <- rlang::enquo(cols)
+  spec <- if (.is_default_cols_quo(cols_quo, missing(cols))) {
+    as_rword_table(data, na_string = na_string, ...)
+  } else {
+    selected <- .select_df_columns(data, cols_quo)
+    as_rword_table(selected, na_string = na_string, ...)
+  }
+  .as_rword_doc(doc$add_table_spec_json(.table_spec_to_json(spec)))
+}
+
+# S3 methods for rword_add_bound_table() --------------------------------------
+
+#' @rdname rword_add_bound_table
+#' @export
+rword_add_bound_table.gt_tbl <- function(
+  doc,
+  binding_id,
+  data,
+  cols = tidyselect::everything(),
+  alias = binding_id,
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  .check_rword_doc(doc)
+  bid <- .check_scalar_chr(binding_id, allow_empty = FALSE, allow_blank = FALSE)
+  .validate_max_rows(max_rows)
+  al <- .scalar_chr(alias, na_string = bid)
+  spec <- as_rword_table(data, na_string = na_string, ...)
+  .as_rword_doc(doc$add_bound_table_spec_json(bid, al, .table_spec_to_json(spec)))
+}
+
+#' @rdname rword_add_bound_table
+#' @export
+rword_add_bound_table.flextable <- function(
+  doc,
+  binding_id,
+  data,
+  cols = tidyselect::everything(),
+  alias = binding_id,
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  .check_rword_doc(doc)
+  bid <- .check_scalar_chr(binding_id, allow_empty = FALSE, allow_blank = FALSE)
+  .validate_max_rows(max_rows)
+  al <- .scalar_chr(alias, na_string = bid)
+  spec <- as_rword_table(data, na_string = na_string, ...)
+  .as_rword_doc(doc$add_bound_table_spec_json(bid, al, .table_spec_to_json(spec)))
+}
+
+#' @rdname rword_add_bound_table
+#' @export
+rword_add_bound_table.knitr_kable <- function(
+  doc,
+  binding_id,
+  data,
+  cols = tidyselect::everything(),
+  alias = binding_id,
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  .check_rword_doc(doc)
+  bid <- .check_scalar_chr(binding_id, allow_empty = FALSE, allow_blank = FALSE)
+  .validate_max_rows(max_rows)
+  al <- .scalar_chr(alias, na_string = bid)
+  spec <- as_rword_table(data, na_string = na_string, ...)
+  .as_rword_doc(doc$add_bound_table_spec_json(bid, al, .table_spec_to_json(spec)))
+}
+
+#' @rdname rword_add_bound_table
+#' @export
+rword_add_bound_table.default <- function(
+  doc,
+  binding_id,
+  data,
+  cols = tidyselect::everything(),
+  alias = binding_id,
+  na_string = "",
+  max_rows = 1000L,
+  ...
+) {
+  .check_rword_doc(doc)
+  bid <- .check_scalar_chr(binding_id, allow_empty = FALSE, allow_blank = FALSE)
+  .validate_max_rows(max_rows)
+  if (is.null(data)) {
+    cli::cli_abort("{.arg data} must be a non-NULL tabular object.")
+  }
+  al <- .scalar_chr(alias, na_string = bid)
+  cols_quo <- rlang::enquo(cols)
+  spec <- if (.is_default_cols_quo(cols_quo, missing(cols))) {
+    as_rword_table(data, na_string = na_string, ...)
+  } else {
+    selected <- .select_df_columns(data, cols_quo)
+    as_rword_table(selected, na_string = na_string, ...)
+  }
+  .as_rword_doc(doc$add_bound_table_spec_json(bid, al, .table_spec_to_json(spec)))
 }

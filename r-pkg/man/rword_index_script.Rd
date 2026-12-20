@@ -10,7 +10,7 @@ rword_index_script(script_path)
 \item{script_path}{Path to an \code{.R} script.}
 }
 \value{
-Parsed SourceMap list containing \code{file_sha256} and \code{entries} data frame.
+Parsed SourceMap list containing \code{file_sha256} and an \code{entries} \code{tibble}.
 }
 \description{
 Index all syncable \verb{rword_*} bindings in an R script using \code{tree-sitter-r}

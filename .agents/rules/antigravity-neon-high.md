@@ -1,4 +1,4 @@
-# Antigravity Orchestrator (Neon) High — `rword` v4 Governance Rules
+# Antigravity Orchestrator (Neon) High — `rword` v5 Governance Rules (Tidyverse + DuckDB + CRAN MSRV 1.88)
 
 ## 1. Differentiator-First Engineering Policy
 - **Leverage solved foundations:** Use `KaiserY/ooxmlsdk` for full OOXML schema compliance and `storytold/wordcraft` for the native GPU desktop Ribbon word processor.
@@ -28,3 +28,8 @@ Before marking any `[x]` in `task.md`:
 - Surgical `<w:sdt>` refreshes MUST NEVER alter surrounding prose, `<w:ins>`, `<w:del>`, comments, or unknown OPC parts.
 - Never launch a GUI event loop on R's main thread; WordCraft always runs out-of-process via `processx`.
 - Reverse AST patching MUST NEVER overwrite `computed_locked` statistical expressions; always emit `LockedReviewNote` and guard disk writes with `SyncEpochGuard`.
+
+## 5. Tidyverse, DuckDB & CRAN MSRV Invariants
+- `RwordDoc` MUST preserve R copy-on-modify semantics via `Arc<Document>` + `Arc::make_mut()`.
+- Exported R functions MUST use `cli::cli_abort(..., call = rlang::caller_env())`, `tibble::as_tibble()`, `tidyselect::eval_select()`, `fs`, and `withr`.
+- `rword-wordcraft-bridge` MUST stay free of `tokio` so `r-pkg`'s vendored tarball stays lean and builds under CRAN MSRV `1.88.0` (verified in CI).

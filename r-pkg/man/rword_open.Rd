@@ -26,10 +26,15 @@ rword_open(
 process environment (defaults to \code{getOption("rword.wgpu_backend", NULL)}).}
 }
 \value{
-An S3 \code{rword_session} object wrapping the live \code{processx::process}.
+An S3 \code{rword_session} reference handle wrapping the live \code{processx::process}.
 }
 \description{
 Spawns the pure-Rust \code{wordcraft} GUI out-of-process via \code{processx} with its
 local JSON control channel enabled (\verb{--control <port>}), keeping RStudio,
 Positron, and R console sessions completely non-blocking and main-thread safe.
+}
+\details{
+Note: Unlike copy-on-modify \code{rword_doc} (\code{RwordDoc}) values, an
+\code{rword_session} is an explicit reference-semantic handle to a live external
+out-of-process OS process.
 }

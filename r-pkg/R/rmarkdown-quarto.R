@@ -35,11 +35,9 @@ rword_document <- function(reference_docx = "default",
                            open_gui = FALSE,
                            port = 7981L,
                            ...) {
-  if (!requireNamespace("rmarkdown", quietly = TRUE)) {
-    stop("Package 'rmarkdown' is required for rword_document().", call. = FALSE)
-  }
+  rlang::check_installed("rmarkdown", reason = "for rword_document().")
 
-  pdf_profile <- match.arg(pdf_profile)
+  pdf_profile <- rlang::arg_match(pdf_profile)
   port_int <- as.integer(port)[[1L]]
   base_fmt <- rmarkdown::word_document(reference_docx = reference_docx, ...)
 
@@ -105,7 +103,7 @@ rword_document <- function(reference_docx = "default",
 #' @export
 rword_use_quarto_extension <- function(dir = ".", overwrite = FALSE) {
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) {
-    stop("`dir` must be a non-empty character path.", call. = FALSE)
+    cli::cli_abort("{.arg dir} must be a non-empty character path.")
   }
 
   ext_src <- system.file("quarto", "_extensions", "rword", package = "rword")
@@ -121,7 +119,7 @@ rword_use_quarto_extension <- function(dir = ".", overwrite = FALSE) {
   }
 
   if (!nzchar(ext_src) || !dir.exists(ext_src)) {
-    stop("Could not locate bundled rword Quarto extension files.", call. = FALSE)
+    cli::cli_abort("Could not locate bundled {.pkg rword} Quarto extension files.")
   }
 
   target_dir <- file.path(dir, "_extensions", "rword")
@@ -131,7 +129,7 @@ rword_use_quarto_extension <- function(dir = ".", overwrite = FALSE) {
 
   rel_files <- list.files(ext_src, full.names = FALSE, recursive = TRUE, include.dirs = FALSE)
   if (length(rel_files) == 0L) {
-    stop("Bundled rword Quarto extension directory is empty: ", ext_src, call. = FALSE)
+    cli::cli_abort("Bundled {.pkg rword} Quarto extension directory is empty: {.path {ext_src}}.")
   }
 
   for (rel in rel_files) {
@@ -144,7 +142,7 @@ rword_use_quarto_extension <- function(dir = ".", overwrite = FALSE) {
     if (!file.exists(dst_file) || isTRUE(overwrite)) {
       ok <- file.copy(src_file, dst_file, overwrite = TRUE)
       if (!isTRUE(ok)) {
-        stop("Failed to copy Quarto extension file to ", dst_file, call. = FALSE)
+        cli::cli_abort("Failed to copy Quarto extension file to {.path {dst_file}}.")
       }
     }
   }

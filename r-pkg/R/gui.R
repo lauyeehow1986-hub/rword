@@ -2,13 +2,16 @@
   if (is.null(x) || length(x) == 0L) y else x
 }
 
-.validate_gui_docx_input <- function(x, arg = "x") {
+.validate_gui_docx_input <- function(x, arg = "x", call = rlang::caller_env()) {
   if (inherits(x, "rword_doc") || inherits(x, "RwordDoc")) {
-    .check_rword_doc(x)
+    .check_rword_doc(x, call = call)
     return(list(kind = "doc", doc = x))
   }
-  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x) || !file.exists(x)) {
-    stop("`", arg, "` must be an `rword_doc` object or an existing `.docx` file path.", call. = FALSE)
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x) || !fs::file_exists(x)) {
+    cli::cli_abort(
+      "{.arg {arg}} must be an {.cls rword_doc} object or an existing {.file .docx} file path.",
+      call = call
+    )
   }
   list(
     kind = "path",
@@ -113,23 +116,21 @@
   .gui_notify_message(msg, type = "error")
 }
 
-.stage_uploaded_image <- function(upload) {
+.stage_uploaded_image <- function(upload, call = rlang::caller_env()) {
   if (is.null(upload) || !(is.data.frame(upload) || is.list(upload)) || is.null(upload$datapath) || length(upload$datapath) < 1L) {
-    stop("Choose an image file (.png, .jpg, .jpeg, .svg) before continuing.", call. = FALSE)
+    cli::cli_abort("Choose an image file (.png, .jpg, .jpeg, .svg) before continuing.", call = call)
   }
   src <- as.character(upload$datapath[[1L]])
-  if (is.na(src) || !nzchar(src) || !file.exists(src)) {
-    stop("Uploaded image file path is missing or does not exist.", call. = FALSE)
+  if (is.na(src) || !nzchar(src) || !fs::file_exists(src)) {
+    cli::cli_abort("Uploaded image file path is missing or does not exist.", call = call)
   }
   raw_name <- if (!is.null(upload$name) && length(upload$name) >= 1L) as.character(upload$name[[1L]]) else src
   ext <- tolower(tools::file_ext(raw_name))
   if (!ext %in% c("png", "jpg", "jpeg", "svg")) {
-    stop("Unsupported image extension '.", ext, "'. Use .png, .jpg, .jpeg, or .svg.", call. = FALSE)
+    cli::cli_abort("Unsupported image extension {.val {paste0('.', ext)}}. Use .png, .jpg, .jpeg, or .svg.", call = call)
   }
-  staged <- tempfile(pattern = "rword_upload_", fileext = paste0(".", ext))
-  if (!isTRUE(file.copy(src, staged, overwrite = TRUE))) {
-    stop("Failed to stage uploaded image file.", call. = FALSE)
-  }
+  staged <- as.character(fs::file_temp(pattern = "rword_upload_", ext = ext))
+  fs::file_copy(src, staged, overwrite = TRUE)
   normalizePath(staged, winslash = "/", mustWork = TRUE)
 }
 
@@ -150,9 +151,112 @@
   NULL
 }
 
+.list_env_ggplot_names <- function(envir = globalenv()) {
+  if (!is.environment(envir)) {
+    return(character(0L))
+  }
+  syms <- sort(ls(envir = envir, all.names = FALSE))
+  if (length(syms) == 0L) {
+    return(character(0L))
+  }
+  keep <- vapply(syms, function(nm) {
+    tryCatch({
+      if (bindingIsActive(nm, envir)) {
+        return(FALSE)
+      }
+      val <- get(nm, envir = envir, inherits = FALSE)
+      inherits(val, "ggplot") || inherits(val, "gg")
+    }, error = function(e) FALSE)
+  }, logical(1L))
+  syms[keep]
+}
+
+.resolve_env_ggplot <- function(name, envir = globalenv(), call = rlang::caller_env()) {
+  nm <- .check_scalar_chr(
+    name,
+    arg = "name",
+    allow_empty = FALSE,
+    allow_blank = FALSE,
+    call = call
+  )
+  if (!is.environment(envir)) {
+    cli::cli_abort("{.arg envir} must be an environment.", call = call)
+  }
+  if (!exists(nm, envir = envir, inherits = FALSE)) {
+    cli::cli_abort(
+      "Plot object {.val {nm}} was not found in the target environment.",
+      call = call
+    )
+  }
+  if (isTRUE(tryCatch(bindingIsActive(nm, envir), error = function(e) FALSE))) {
+    cli::cli_abort(
+      "Object {.val {nm}} is an active binding and cannot be resolved as a {.cls ggplot} object.",
+      call = call
+    )
+  }
+  val <- tryCatch(
+    get(nm, envir = envir, inherits = FALSE),
+    error = function(e) {
+      cli::cli_abort(
+        "Failed to retrieve object {.val {nm}} from the target environment.",
+        parent = e,
+        call = call
+      )
+    }
+  )
+  if (!inherits(val, "ggplot") && !inherits(val, "gg")) {
+    cli::cli_abort(
+      "Object {.val {nm}} must be a {.cls ggplot} object, not {.obj_type_friendly {val}}.",
+      call = call
+    )
+  }
+  val
+}
+
+.swap_plot_from_env <- function(
+  docx_path,
+  binding_id,
+  plot_name,
+  width_in = 6,
+  height_in = 3.8,
+  dpi = 300,
+  format = "png",
+  envir = globalenv(),
+  call = rlang::caller_env()
+) {
+  bid <- .check_scalar_chr(
+    binding_id,
+    arg = "binding_id",
+    allow_empty = FALSE,
+    allow_blank = FALSE,
+    call = call
+  )
+  plt <- .resolve_env_ggplot(plot_name, envir = envir, call = call)
+  norm_pos <- function(val, default) {
+    if (is.null(val) || length(val) == 0L) {
+      return(default)
+    }
+    num <- suppressWarnings(as.numeric(val)[[1L]])
+    if (is.na(num) || !is.finite(num) || num <= 0) default else num
+  }
+  w <- norm_pos(width_in, 6)
+  h <- norm_pos(height_in, 3.8)
+  d <- norm_pos(dpi, 300)
+  matched <- rword_refresh_plot(
+    docx_path,
+    bid,
+    plt,
+    width_in = w,
+    height_in = h,
+    dpi = d,
+    format = format
+  )
+  as.integer(matched)
+}
+
 .open_preview_html <- function(output_html) {
-  has_rstudio_viewer <- requireNamespace("rstudioapi", quietly = TRUE) &&
-    isTRUE(tryCatch(rstudioapi::hasFun("viewer"), error = function(e) FALSE))
+  has_rstudio_viewer <- rlang::is_installed("rstudioapi") &&
+    rlang::is_true(tryCatch(rstudioapi::hasFun("viewer"), error = function(e) FALSE))
   if (has_rstudio_viewer) {
     rstudioapi::viewer(output_html)
   } else {
@@ -245,8 +349,8 @@
 rword_preview <- function(x, output_html = NULL, open = interactive(), inspector = TRUE) {
   resolved <- .validate_gui_docx_input(x, arg = "x")
   docx_path <- if (identical(resolved$kind, "doc")) {
-    tmp_docx <- tempfile(pattern = "rword_preview_", fileext = ".docx")
-    on.exit(unlink(tmp_docx, force = TRUE), add = TRUE)
+    tmp_docx <- as.character(fs::file_temp(pattern = "rword_preview_", ext = "docx"))
+    withr::defer(if (fs::file_exists(tmp_docx)) fs::file_delete(tmp_docx))
     rword_save(resolved$doc, tmp_docx)
     normalizePath(tmp_docx, winslash = "/", mustWork = TRUE)
   } else {
@@ -254,21 +358,19 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
   }
 
   if (is.null(output_html)) {
-    output_html <- tempfile(pattern = "rword_preview_", fileext = ".html")
+    output_html <- as.character(fs::file_temp(pattern = "rword_preview_", ext = "html"))
   } else {
-    if (!is.character(output_html) || length(output_html) != 1L || is.na(output_html) || !nzchar(output_html)) {
-      stop("`output_html` must be NULL or a non-empty scalar character file path.", call. = FALSE)
-    }
-    dir.create(dirname(output_html), recursive = TRUE, showWarnings = FALSE)
+    .check_scalar_chr(output_html, allow_empty = FALSE, allow_blank = FALSE)
+    fs::dir_create(fs::path_dir(output_html))
   }
 
-  html <- rword_render_html(docx_path, isTRUE(inspector))
+  html <- rword_render_html(docx_path, rlang::is_true(inspector))
   if (!is.character(html) || length(html) != 1L || is.na(html)) {
-    stop("`rword_render_html()` did not return a valid HTML string.", call. = FALSE)
+    cli::cli_abort("{.fn rword_render_html} did not return a valid HTML string.")
   }
   writeBin(charToRaw(enc2utf8(html)), output_html)
 
-  if (isTRUE(open)) {
+  if (rlang::is_true(open)) {
     .open_preview_html(output_html)
   }
   invisible(output_html)
@@ -457,6 +559,13 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
               style = "padding-top:12px;",
               shiny::uiOutput("sidecar_panel")
             )
+          ),
+          shiny::tabPanel(
+            title = "Corpus Explorer",
+            htmltools::tags$div(
+              style = "padding-top:12px;",
+              shiny::uiOutput("corpus_explorer_panel")
+            )
           )
         )
       )
@@ -464,10 +573,11 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
   )
 }
 
-.build_gui_server <- function(docx_path, script_path) {
+.build_gui_server <- function(docx_path, script_path, plot_env = globalenv()) {
   function(input, output, session) {
     doc_rev <- shiny::reactiveVal(0L)
     script_rev <- shiny::reactiveVal(0L)
+    plot_env_rev <- shiny::reactiveVal(0L)
     audit_notice <- shiny::reactiveVal(NULL)
     sync_notice <- shiny::reactiveVal(NULL)
     sidecar_notice <- shiny::reactiveVal(NULL)
@@ -576,6 +686,7 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
 
     output$plot_manager <- shiny::renderUI({
       snap <- snapshot()
+      plot_env_rev()
       bindings <- snap$bindings
       if (length(bindings) == 0L) {
         return(NULL)
@@ -595,23 +706,90 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
       cur_sel <- shiny::isolate(.scalar_chr(input$plot_mgr_binding_id, na_string = ""))
       selected <- if (nzchar(cur_sel) && (cur_sel %in% choice_vals)) cur_sel else choice_vals[[1L]]
 
+      gg_names <- .list_env_ggplot_names(plot_env)
+      cur_env_sel <- shiny::isolate(.scalar_chr(input$plot_mgr_env_obj, na_string = ""))
+      env_selected <- if (nzchar(cur_env_sel) && (cur_env_sel %in% gg_names)) {
+        cur_env_sel
+      } else if (length(gg_names) > 0L) {
+        gg_names[[1L]]
+      } else {
+        ""
+      }
+      env_choices <- if (length(gg_names) > 0L) {
+        stats::setNames(gg_names, gg_names)
+      } else {
+        c("(No ggplot objects in GlobalEnv)" = "")
+      }
+
       htmltools::tags$div(
         class = "rword-card",
         style = "margin-top:12px;",
         htmltools::tags$strong("Chart Image Manager (Upload / Replace / Remove)"),
         shiny::selectInput("plot_mgr_binding_id", "Target chart binding", choices = choices, selected = selected, width = "100%"),
-        shiny::fileInput("plot_mgr_upload", "Upload replacement image (.png, .jpg, .svg)", accept = c(".png", ".jpg", ".jpeg", ".svg"), width = "100%"),
         htmltools::tags$div(
           style = "display:grid;grid-template-columns:1fr 1fr;gap:8px;",
           shiny::numericInput("plot_mgr_width", "Width (in)", value = 6, min = 0.5, max = 12, step = 0.25, width = "100%"),
           shiny::numericInput("plot_mgr_height", "Height (in)", value = 3.8, min = 0.5, max = 12, step = 0.25, width = "100%")
         ),
         htmltools::tags$div(
-          style = "display:flex;gap:8px;flex-wrap:wrap;",
-          shiny::actionButton("replace_plot_btn", "Replace Chart Image", class = "btn-primary"),
-          shiny::actionButton("remove_plot_btn", "Remove Chart", class = "btn-danger")
+          style = "border-top:1px solid #e2e8f0;margin:8px 0;padding-top:8px;",
+          shiny::selectInput(
+            "plot_mgr_env_obj",
+            "Global Environment ggplot",
+            choices = env_choices,
+            selected = env_selected,
+            width = "100%"
+          ),
+          htmltools::tags$div(
+            style = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;",
+            shiny::actionButton("refresh_env_plots_btn", "Scan GlobalEnv"),
+            shiny::actionButton("swap_env_plot_btn", "Swap from GlobalEnv", class = "btn-primary")
+          )
+        ),
+        htmltools::tags$div(
+          style = "border-top:1px solid #e2e8f0;margin:8px 0 0 0;padding-top:8px;",
+          shiny::fileInput("plot_mgr_upload", "Upload replacement image (.png, .jpg, .svg)", accept = c(".png", ".jpg", ".jpeg", ".svg"), width = "100%"),
+          htmltools::tags$div(
+            style = "display:flex;gap:8px;flex-wrap:wrap;",
+            shiny::actionButton("replace_plot_btn", "Replace Chart Image", class = "btn-primary"),
+            shiny::actionButton("remove_plot_btn", "Remove Chart", class = "btn-danger")
+          )
         )
       )
+    })
+
+    shiny::observeEvent(input$refresh_env_plots_btn, {
+      tryCatch({
+        plot_env_rev(plot_env_rev() + 1L)
+      }, error = function(e) .gui_notify_error(e))
+    })
+
+    shiny::observeEvent(input$swap_env_plot_btn, {
+      tryCatch({
+        bid <- trimws(.scalar_chr(input$plot_mgr_binding_id, na_string = ""))
+        if (!nzchar(bid)) {
+          .gui_notify_message("Select a target chart binding.", type = "warning")
+          return()
+        }
+        obj_nm <- trimws(.scalar_chr(input$plot_mgr_env_obj, na_string = ""))
+        if (!nzchar(obj_nm)) {
+          .gui_notify_message("Select a ggplot object from GlobalEnv.", type = "warning")
+          return()
+        }
+        matched <- .swap_plot_from_env(
+          docx_path,
+          bid,
+          obj_nm,
+          width_in = input$plot_mgr_width,
+          height_in = input$plot_mgr_height,
+          envir = plot_env
+        )
+        doc_rev(doc_rev() + 1L)
+        .gui_notify_message(
+          sprintf("Swapped chart '%s' from GlobalEnv object '%s' (%d matched).", bid, obj_nm, as.integer(matched)),
+          type = "message"
+        )
+      }, error = function(e) .gui_notify_error(e))
     })
 
     shiny::observeEvent(input$replace_plot_btn, {
@@ -666,7 +844,7 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
         if (is.na(w) || !is.finite(w) || w <= 0) w <- 6
         if (is.na(h) || !is.finite(h) || h <= 0) h <- 3.8
         doc <- rword_read_docx(docx_path)
-        rword_add_plot(doc, binding_id = bid, plot = staged, width_in = w, height_in = h, alias = alias)
+        doc <- rword_add_plot(doc, binding_id = bid, plot = staged, width_in = w, height_in = h, alias = alias)
         rword_save(doc, docx_path)
         doc_rev(doc_rev() + 1L)
         shiny::updateTextInput(session, "new_plot_binding_id", value = "")
@@ -716,7 +894,7 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
         lvl <- suppressWarnings(as.integer(input$heading_level)[[1L]])
         if (is.na(lvl) || lvl < 1L || lvl > 9L) lvl <- 1L
         doc <- rword_read_docx(docx_path)
-        rword_add_heading(doc, txt, level = lvl)
+        doc <- rword_add_heading(doc, txt, level = lvl)
         rword_save(doc, docx_path)
         doc_rev(doc_rev() + 1L)
         shiny::updateTextInput(session, "heading_text", value = "")
@@ -731,7 +909,7 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
           return()
         }
         doc <- rword_read_docx(docx_path)
-        rword_add_paragraph(doc, txt, bold = isTRUE(input$para_bold), italic = isTRUE(input$para_italic))
+        doc <- rword_add_paragraph(doc, txt, bold = isTRUE(input$para_bold), italic = isTRUE(input$para_italic))
         rword_save(doc, docx_path)
         doc_rev(doc_rev() + 1L)
         shiny::updateTextAreaInput(session, "para_text", value = "")
@@ -749,7 +927,7 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
         if (!nzchar(alias)) alias <- bid
         txt <- .scalar_chr(input$stat_text, na_string = "")
         doc <- rword_read_docx(docx_path)
-        rword_add_bound_stat(doc, binding_id = bid, text = txt, alias = alias)
+        doc <- rword_add_bound_stat(doc, binding_id = bid, text = txt, alias = alias)
         rword_save(doc, docx_path)
         doc_rev(doc_rev() + 1L)
         shiny::updateTextInput(session, "stat_binding_id", value = "")
@@ -1127,6 +1305,8 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
       )
       sidecar_notice(res)
     })
+
+    .register_corpus_explorer_server(input, output, session, docx_path)
   }
 }
 
@@ -1159,24 +1339,14 @@ rword_gui <- function(
   port = NULL,
   launch.browser = interactive()
 ) {
-  if (!requireNamespace("shiny", quietly = TRUE)) {
-    stop(
-      "Package 'shiny' is required for rword_gui(). Install it with install.packages('shiny').",
-      call. = FALSE
-    )
-  }
-  if (!requireNamespace("htmltools", quietly = TRUE)) {
-    stop(
-      "Package 'htmltools' is required for rword_gui(). Install it with install.packages('htmltools').",
-      call. = FALSE
-    )
-  }
-  viewer <- match.arg(viewer)
+  rlang::check_installed("shiny", reason = "for rword_gui().")
+  rlang::check_installed("htmltools", reason = "for rword_gui().")
+  viewer <- rlang::arg_match(viewer)
 
   if (!is.null(port)) {
     port_num <- suppressWarnings(as.integer(port)[[1L]])
     if (length(port) != 1L || is.na(port_num) || port_num <= 0L) {
-      stop("`port` must be NULL or a positive integer.", call. = FALSE)
+      cli::cli_abort("{.arg port} must be NULL or a positive integer.")
     }
     port <- port_num
   }
@@ -1195,9 +1365,7 @@ rword_gui <- function(
 
   resolved_script <- NULL
   if (!is.null(script_path)) {
-    if (!is.character(script_path) || length(script_path) != 1L || is.na(script_path)) {
-      stop("`script_path` must be NULL or a scalar character file path.", call. = FALSE)
-    }
+    .check_scalar_chr(script_path, allow_empty = TRUE, allow_blank = TRUE)
     if (nzchar(script_path)) {
       resolved_script <- normalizePath(script_path, winslash = "/", mustWork = FALSE)
     }
@@ -1205,10 +1373,10 @@ rword_gui <- function(
 
   app <- shiny::shinyApp(
     ui = .build_gui_ui(target_docx, resolved_script),
-    server = .build_gui_server(target_docx, resolved_script)
+    server = .build_gui_server(target_docx, resolved_script, plot_env = globalenv())
   )
 
-  if (!isTRUE(launch.browser)) {
+  if (!rlang::is_true(launch.browser)) {
     return(app)
   }
 

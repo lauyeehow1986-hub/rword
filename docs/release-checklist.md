@@ -84,8 +84,8 @@ Run platform builders on the exact source state before submitting to CRAN:
 
 3. **Tag GitHub Release** (`.github/workflows/release.yml`):
    ```sh
-   git tag -a v0.4.0 -m "Release rword 0.4.0"
-   git push origin v0.4.0
+   git tag -a v0.5.0 -m "Release rword 0.5.0"
+   git push origin v0.5.0
    ```
    Confirm `Release` workflow attaches `rword_*.tar.gz`, `r-pkg/src/rust/vendor.tar.xz`, and `SHA256SUMS.txt`.
 
@@ -121,7 +121,7 @@ Root [packages.json](file:///c:/Users/lauye/Downloads/rword-workspace-v4/rword/p
 To publish `rword` to the R-multiverse Community repository (`r-multiverse/contributions`):
 
 - [ ] **Release & versioning**:
-  - Repository has an official GitHub Release tag (e.g., `v0.4.0`) matching `Version` in `r-pkg/DESCRIPTION`.
+  - Repository has an official GitHub Release tag (e.g., `v0.5.0`) matching `Version` in `r-pkg/DESCRIPTION`.
   - License is OSI-approved (`MIT` in `r-pkg/DESCRIPTION` + `r-pkg/LICENSE`).
 - [ ] **Metadata & dependencies**:
   - `URL` and `BugReports` fields in `r-pkg/DESCRIPTION` point to valid public repository URLs.

@@ -6,16 +6,18 @@
 [![Release](https://img.shields.io/github/v/release/lauyeehow1986-hub/rword)](https://github.com/lauyeehow1986-hub/rword/releases)
 <!-- badges: end -->
 
-`rword` provides a pure-Rust, Microsoft Office-independent lossless `'OOXML'` (`.docx`) engine backed by `'ooxmlsdk'` and a persistent live JSON control-channel bridge to the native GPU-rendered `'WordCraft'` desktop word processor.
+`rword` (`v0.5.0`) provides a pure-Rust, Microsoft Office-independent lossless `'OOXML'` (`.docx`) engine backed by `'ooxmlsdk'`, tidyverse copy-on-modify `Arc<Document>` handles, DuckDB/`dbplyr`/`duckplyr` SQL pushdown, zero-copy `nanoarrow` corpus ingestion, out-of-core streaming mail merge, and a persistent live JSON control-channel bridge to the native GPU-rendered `'WordCraft'` desktop word processor.
 
 ## Key Capabilities
 
-1. **Surgical Live-Linked `<w:sdt>` Bindings (`rword_refresh()`, `rword_refresh_table()`, `rword_refresh_plot()`)**: Updates statistical values, tables (`gt`, `flextable`, `knitr::kable`, `tibble`, `data.frame`), and high-DPI plots (`ragg`, `svglite`) inside tagged Word Content Controls without touching surrounding reviewer prose or Track Changes.
-2. **Track Changes & Word Diffing (`rword_diff()`, `rword_pull_redlines()`)**: Generates Word-compatible `<w:ins>` / `<w:del>` comparison documents and pulls reviewer redlines and threaded comments back into tidy R data frames or `.qmd`/`.Rmd` source patches.
-3. **Parallel Corpus Analytics (`rword_scan_corpus()`)**: Scans hundreds or thousands of `.docx` files concurrently via Rust `'rayon'`, returning columnar R `data.frame` / `tibble` summaries of redlines, tables, bindings, regex matches, and `'SHA-256'` file hashes.
-4. **Tamper-Evident GxP Provenance & Preflight (`rword_seal()`, `rword_verify_seal()`, `rword_sanitize()`, `rword_preflight()`)**: Seals document XML, bound payloads, media assets, and R session hashes inside `customXml/rword-provenance.xml`, strips hidden PII/comments before external sharing, and flags non-portable proprietary fonts with open metric-compatible substitutes.
-5. **Bidirectional Code <-> Word Sync (`rword_open()`, `rword_watch()`, `rword_apply_reverse_patch()`)**: Connects to the live `'WordCraft'` sidecar via loopback TCP and patches `ggplot2::labs()` titles/axis labels and figure sizing back into your R script using `'tree-sitter-r'` AST edits while blocking overwrites of `computed_locked` statistics.
-6. **100% Self-Contained Visual Preview & Studio GUI (`rword_preview()`, `rword_gui()`)**: Renders crisp standalone HTML5 document previews (`rstudioapi::viewer()` / browser) and an interactive Shiny **rword Studio** GUI (`<w:sdt>` live editing, authoring, redlines, GxP sealing, PII stripping, AST sync) with zero WordCraft or Microsoft Word required—while unlocking optional WordCraft GPU editing and PDF export whenever installed.
+1. **Copy-on-Modify `Arc<Document>` & Tidyverse Verbs (`rword_add_*()`, `tidyselect`)**: Immutable `Arc<Document>` handles (`Arc::make_mut()`) support safe pipeline branching, `tidyselect` column selection, `cli`/`rlang` diagnostics, and `tibble` outputs.
+2. **Surgical Live-Linked `<w:sdt>` Bindings (`rword_refresh()`, `rword_refresh_table()`, `rword_refresh_plot()`)**: Updates statistical values, tables (`gt`, `flextable`, `knitr::kable`, `tibble`, `data.frame`, `tbl_lazy`, `duckplyr_df` with `max_rows` pushdown guards), and high-DPI plots (`ragg`, `svglite`) inside tagged Word Content Controls without touching surrounding reviewer prose or Track Changes.
+3. **Track Changes & Word Diffing (`rword_diff()`, `rword_pull_redlines()`)**: Generates Word-compatible `<w:ins>` / `<w:del>` comparison documents and pulls reviewer redlines and threaded comments back into tidy R tibbles or `.qmd`/`.Rmd` source patches.
+4. **Parallel Corpus Analytics & Zero-Copy DuckDB (`rword_scan_corpus()`, `rword_corpus_db()`)**: Scans hundreds or thousands of `.docx` files concurrently via Rust `'rayon'` and loads results zero-copy into DuckDB via `nanoarrow::as_nanoarrow_array_stream()` + `DBI::dbWriteTableArrow()`.
+5. **Out-of-Core Streaming Mail Merge (`rword_mail_merge()`)**: Streams `tbl_lazy` and `DBIResult` datasets in bounded `batch_size` chunks via `DBI::dbFetch()` to generate thousands of tailored `.docx`/`.pdf` deliverables with low R heap overhead.
+6. **Tamper-Evident GxP Provenance & Preflight (`rword_seal()`, `rword_verify_seal()`, `rword_sanitize()`, `rword_preflight()`)**: Seals document XML, bound payloads, media assets, and R session hashes inside `customXml/rword-provenance.xml`, strips hidden PII/comments before external sharing, and flags non-portable proprietary fonts with open metric-compatible substitutes.
+7. **Bidirectional Code <-> Word Sync (`rword_open()`, `rword_watch()`, `rword_apply_reverse_patch()`)**: Connects to the live `'WordCraft'` sidecar via loopback TCP and patches `ggplot2::labs()` titles/axis labels and figure sizing back into your R script using `'tree-sitter-r'` AST edits while blocking overwrites of `computed_locked` statistics.
+8. **100% Self-Contained Visual Preview & `rword Studio` 2.0 GUI (`rword_preview()`, `rword_gui()`)**: Renders crisp standalone HTML5 document previews (`rstudioapi::viewer()` / browser) and an interactive Shiny **rword Studio** GUI (`<w:sdt>` live editing, Global Environment `ggplot` picker, Corpus DuckDB Explorer, authoring, redlines, GxP sealing, PII stripping, AST sync) with zero WordCraft or Microsoft Word required—while unlocking optional WordCraft GPU editing and PDF export whenever installed.
 
 ## Installation
 
@@ -64,9 +66,9 @@ Measured with `bench::mark()` across a synthetic ~500-page `.docx` (6,051 paragr
 | Feature | Pure-R `rword Studio` (`rword_gui()`) | Optional WordCraft Sidecar (`rword_open()`) |
 |---|---|---|
 | External Binary Needed | **None** (100% self-contained R + embedded Rust engine) | Optional `wordcraft` + `wordcraft-cli` desktop binary |
-| Surface | RStudio Viewer pane, modal dialog, or web browser | Native GPU-accelerated (`wgpu`) desktop window |
-| Live `<w:sdt>` Editing | Interactive stat inputs, Chart Image Manager (upload/replace/remove), `Refresh Bindings` | Direct WYSIWYG canvas + loopback JSON control channel |
-| Authoring & Redaction | Append/Edit/Delete paragraphs, headings, bound stats, charts, body-text PII redaction | Full WYSIWYG word processor + Track Changes authoring |
+| Surface | RStudio Viewer pane, modal dialog, or web browser (`rword Studio` 2.0) | Native GPU-accelerated (`wgpu`) desktop window |
+| Live `<w:sdt>` Editing | Interactive stat inputs, Chart Image Manager + Global Env `ggplot` picker, `Refresh Bindings` | Direct WYSIWYG canvas + loopback JSON control channel |
+| Authoring & Redaction | Append/Edit/Delete paragraphs, headings, bound stats, charts, body-text PII redaction, Corpus DuckDB Explorer | Full WYSIWYG word processor + Track Changes authoring |
 | Code Sync & GxP Seal | `tree-sitter-r` AST patch + `Run Script & Refresh Preview`, SHA-256 Seal, Preflight | Automatic two-way `rword_watch()` + `SyncEpochGuard` |
 | PDF Export | HTML5 print-to-PDF via browser | Native typographic PDF via `rword_export_pdf()` |
 
@@ -77,6 +79,25 @@ Measured with `bench::mark()` across a synthetic ~500-page `.docx` (6,051 paragr
 **Optional WordCraft GPU Sidecar + `wordcraft-cli` Render (`rword_open()`):**
 
 ![Optional WordCraft GPU sidecar and wordcraft-cli PDF render](man/figures/04-live-wordcraft-gui.png)
+
+## v0.5.0 DuckDB, Zero-Copy `nanoarrow` & Streaming Mail Merge Benchmarks
+
+Reproducible benchmark script: [`benchmarks/bench-duckdb-v5.R`](benchmarks/bench-duckdb-v5.R) (measured on Windows 11 x64, R 4.5.2).
+
+### Suite A — `rword_corpus_db()` Zero-Copy `nanoarrow` + DuckDB (1,000 `.docx` files, 3 iterations)
+
+| Benchmark | Median (ms) | Ops/sec | Memory Alloc (KB) | Speedup vs `dbWriteTable` |
+|---|---:|---:|---:|---:|
+| `rword_corpus_db_arrow_mem` | `1411.50` | `0.70` | `2213.5` | `0.91x` |
+| `rword_corpus_db_arrow_persist` | `1604.82` | `0.63` | `2287.8` | `0.80x` |
+| `baseline_scan_dbWriteTable` | `1288.89` | `0.77` | `2103.3` | `1.00x (baseline)` |
+
+### Suite B — Out-of-Core Streaming `rword_mail_merge()` (10,000 Rows, `batch_size = 500`, 1 iteration)
+
+| Benchmark | Median (ms) | Rows/sec | R Heap Alloc (MB) |
+|---|---:|---:|---:|
+| `streaming_tbl_lazy` | `88790.59` | `112.6` | `3.90` |
+| `eager_data_frame` | `86228.50` | `116.0` | `1.53` |
 
 ## Quick Start
 

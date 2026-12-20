@@ -273,3 +273,155 @@ test_that("RwordWatcher emits debounced filesystem change events and guards reve
   expect_true(isTRUE(watcher$should_ignore_disk_event(script, "x <- 3\n")))
   expect_false(isTRUE(watcher$should_ignore_disk_event(script, "x <- 3\n")))
 })
+
+test_that("copy-on-modify branching isolates base_doc, read_docx handles, and OpcPackage media parts", {
+  work_dir <- tempfile("rword_com_branch_")
+  dir.create(work_dir, recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(work_dir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  make_test_png <- function(path, x, y, title) {
+    grDevices::png(path, width = 320, height = 240, res = 72)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    graphics::plot(x, y, main = title)
+  }
+
+  png1 <- file.path(work_dir, "plot1.png")
+  png2 <- file.path(work_dir, "plot2.png")
+  make_test_png(png1, 1:3, 1:3, "Plot 1")
+  make_test_png(png2, 1:4, (1:4)^2, "Plot 2")
+
+  # 1. Branching from rword_new()
+  base_doc <- rword_new() |>
+    rword_add_heading("Shared Baseline", level = 1L)
+  base_stats_before <- rword_stats(base_doc)
+
+  branch_a <- base_doc |>
+    rword_add_paragraph("Branch A paragraph.") |>
+    rword_add_bound_stat("stat_a", "A = 10") |>
+    rword_add_plot("fig_a", png1, width_in = 3, height_in = 2, dpi = 72)
+
+  branch_b <- base_doc |>
+    rword_add_paragraph("Branch B paragraph.") |>
+    rword_add_plot("fig_b", png2, width_in = 3, height_in = 2, dpi = 72)
+
+  expect_identical(rword_stats(base_doc), base_stats_before)
+  expect_equal(rword_stats(base_doc)$paragraphs, 1L)
+  expect_equal(rword_stats(base_doc)$bindings, 0L)
+  expect_equal(rword_stats(branch_a)$paragraphs, 4L)
+  expect_equal(rword_stats(branch_a)$bindings, 2L)
+  expect_equal(rword_stats(branch_b)$paragraphs, 3L)
+  expect_equal(rword_stats(branch_b)$bindings, 1L)
+
+  base_out <- file.path(work_dir, "base.docx")
+  a_out <- file.path(work_dir, "branch_a.docx")
+  b_out <- file.path(work_dir, "branch_b.docx")
+  rword_save(base_doc, base_out)
+  rword_save(branch_a, a_out)
+  rword_save(branch_b, b_out)
+
+  expect_false(any(grepl("^word/media/", utils::unzip(base_out, list = TRUE)$Name)))
+  expect_match(rword_render_html(a_out, FALSE), "Branch A paragraph\\.")
+  expect_false(grepl("Branch B paragraph", rword_render_html(a_out, FALSE), fixed = TRUE))
+  expect_match(rword_render_html(b_out, FALSE), "Branch B paragraph\\.")
+  expect_false(grepl("Branch A paragraph", rword_render_html(b_out, FALSE), fixed = TRUE))
+
+  # 2. Branching from rword_read_docx() with independent media additions
+  reopened <- rword_read_docx(base_out)
+  re_a <- reopened |>
+    rword_add_paragraph("Reopened A") |>
+    rword_add_plot("fig_re_a", png1, width_in = 3, height_in = 2, dpi = 72)
+  re_b <- reopened |>
+    rword_add_paragraph("Reopened B")
+
+  expect_equal(rword_stats(reopened)$paragraphs, 1L)
+  expect_equal(rword_stats(reopened)$bindings, 0L)
+  expect_equal(rword_stats(re_a)$bindings, 1L)
+  expect_equal(rword_stats(re_b)$bindings, 0L)
+
+  re_base_out <- file.path(work_dir, "re_base.docx")
+  re_a_out <- file.path(work_dir, "re_a.docx")
+  re_b_out <- file.path(work_dir, "re_b.docx")
+  rword_save(reopened, re_base_out)
+  rword_save(re_a, re_a_out)
+  rword_save(re_b, re_b_out)
+
+  expect_false(any(grepl("^word/media/", utils::unzip(re_base_out, list = TRUE)$Name)))
+  expect_true(any(grepl("^word/media/", utils::unzip(re_a_out, list = TRUE)$Name)))
+  expect_false(any(grepl("^word/media/", utils::unzip(re_b_out, list = TRUE)$Name)))
+})
+
+test_that("tidyselect column selection and renaming work in table functions and error on 0 columns", {
+  out_docx <- tempfile(fileext = ".docx")
+  on.exit(unlink(out_docx), add = TRUE)
+
+  df <- data.frame(
+    mpg = c(21.0, 22.8),
+    cyl = c(6L, 4L),
+    disp = c(160, 108),
+    drat = c(3.9, 3.85),
+    stringsAsFactors = FALSE
+  )
+
+  doc <- rword_new() |>
+    rword_add_table(df, cols = tidyselect::starts_with("d")) |>
+    rword_add_bound_table("tbl_sel", df, cols = c(MPG = mpg, Cylinders = cyl), alias = "Selected")
+
+  rword_save(doc, out_docx)
+  html_init <- rword_render_html(out_docx, FALSE)
+  expect_match(html_init, "disp", fixed = TRUE)
+  expect_match(html_init, "drat", fixed = TRUE)
+  expect_match(html_init, "MPG", fixed = TRUE)
+  expect_match(html_init, "Cylinders", fixed = TRUE)
+  expect_false(grepl(">mpg<", html_init, fixed = TRUE))
+
+  matched <- rword_refresh_table(out_docx, "tbl_sel", df, cols = c(Displacement = disp, Ratio = drat))
+  expect_equal(matched, 1L)
+  html_refreshed <- rword_render_html(out_docx, FALSE)
+  expect_match(html_refreshed, "Displacement", fixed = TRUE)
+  expect_match(html_refreshed, "Ratio", fixed = TRUE)
+
+  expect_error(rword_add_table(doc, df, cols = tidyselect::starts_with("no_such_col")))
+  expect_error(rword_add_bound_table(doc, "tbl_bad", df, cols = tidyselect::starts_with("no_such_col")))
+  expect_error(rword_refresh_table(out_docx, "tbl_sel", df, cols = tidyselect::starts_with("no_such_col")))
+})
+
+test_that("analytics and indexing functions return tbl_df tibbles consistently", {
+  work_dir <- tempfile("rword_tbl_df_")
+  dir.create(work_dir, recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(work_dir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  docx_path <- file.path(work_dir, "doc.docx")
+  doc <- rword_new() |>
+    rword_add_heading("Tibble Contract", level = 1L) |>
+    rword_add_bound_stat("stat_x", "42")
+  rword_save(doc, docx_path)
+
+  expect_s3_class(rword_stats(doc), "tbl_df")
+  expect_s3_class(rword_scan_corpus(docx_path), "tbl_df")
+  expect_s3_class(rword_scan_corpus(character(0)), "tbl_df")
+  bundle <- rword_scan_corpus(docx_path, details = TRUE)
+  expect_s3_class(bundle$rows, "tbl_df")
+  expect_s3_class(bundle$bindings, "tbl_df")
+  expect_s3_class(bundle$tables, "tbl_df")
+  expect_s3_class(bundle$redlines, "tbl_df")
+  expect_s3_class(bundle$regex_matches, "tbl_df")
+
+  expect_s3_class(rword_pull_redlines(docx_path), "tbl_df")
+  expect_s3_class(rword_preflight(docx_path)$issues, "tbl_df")
+
+  empty_script <- file.path(work_dir, "empty.R")
+  active_script <- file.path(work_dir, "active.R")
+  writeLines("x <- 1 + 1", empty_script)
+  writeLines(c(
+    "doc <- rword_new() |>",
+    '  rword_add_bound_stat("stat_x", sprintf("%d", 42L))'
+  ), active_script)
+
+  sm_empty <- rword_index_script(empty_script)
+  expect_s3_class(sm_empty$entries, "tbl_df")
+  expect_equal(nrow(sm_empty$entries), 0L)
+
+  sm_active <- rword_index_script(active_script)
+  expect_s3_class(sm_active$entries, "tbl_df")
+  expect_equal(nrow(sm_active$entries), 1L)
+})

@@ -17,7 +17,7 @@ rword_device(
 )
 }
 \arguments{
-\item{doc}{An \code{RwordDoc} object.}
+\item{doc}{An \code{rword_doc} (\code{RwordDoc}) object.}
 
 \item{binding_id}{Unique binding identifier for the \verb{<w:sdt>} Content Control.}
 
@@ -41,5 +41,5 @@ An \code{rword_device} handle to be closed with \code{rword_dev_off()}.
 \description{
 Opens an SVG (\code{svglite}) or PNG (\code{ragg} / \code{grDevices}) graphics device bound
 to \code{doc}. Draw base R or grid graphics onto the device, then close and embed
-into \code{doc} with \code{rword_dev_off()}.
+into a new \code{rword_doc} with \code{rword_dev_off()}.
 }

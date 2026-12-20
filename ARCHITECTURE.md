@@ -1,4 +1,4 @@
-# `rword` v4 Architecture — Bidirectional Live Code <-> Word Engine — Closing the R <-> Word Seam
+# `rword` v5 Architecture — Tidyverse & DuckDB-Native Bidirectional Live Code <-> Word Engine
 
 ## 1. Dual-Surface Engine + Reproducible Data Layer
 
@@ -6,8 +6,9 @@
 +------------------------------------------------------------------------------+
 |                   R Session (RStudio / Positron / Quarto / CI)               |
 |  Headless: rword_new() | rword_refresh() | rword_pull_redlines()             |
-|            rword_scan_corpus() | rword_seal() | rword_preflight()            |
-|  Live GUI: rword_open() | rword_cmd() | rword_send_plot() | rword_pull_table |
+|            rword_scan_corpus() | rword_corpus_db() | rword_seal()            |
+|  Self-Contained GUI: rword_preview() | rword_gui() (Shiny + HTML5 Studio)    |
+|  Optional GPU GUI:   rword_open() | rword_cmd() | rword_send_plot()          |
 +-----------------------+--------------------------------------+---------------+
                         | In-process extendr-api FFI           | Persistent pooled NDJSON TCP
                         | (librword_r.a, CRAN offline)         | + optional control_key auth
@@ -19,12 +20,12 @@
 |  - <w:sdt> surgical content-control refresh  |   |  - 422 commands, PDF/A, Proofing     |
 |  - <w:ins>/<w:del>/comments redline parser   |   |  - Bidirectional selection/table API |
 |  - Rayon + Regex parallel corpus scanner     |   +-------------------+------------------+
-|  - SHA-256 GxP provenance seal & sanitizer   |                       ^
-|  - Metric-compatible font preflight auditor  |                       | wordcraft-cli mcp
+|  - SHA-256 GxP seal & body-text PII redactor |                       ^
+|  - HTML5/Snapshot renderer + font preflight  |                       | wordcraft-cli mcp
 +----------------------------------------------+                       v
                                                    +--------------------------------------+
                                                    |  Google Antigravity IDE (Neon High)  |
-                                                   |  1. rword-dev-mcp (9 QA/MCP tools)   |
+                                                   |  1. rword-dev-mcp (11 QA/MCP tools)  |
                                                    |  2. wordcraft-live (Live UI control) |
                                                    +--------------------------------------+
 ```
@@ -65,3 +66,15 @@ Instead of parsing `.docx` files serially on R's single thread, `rword-analytics
 - **Reverse Loop (Viewer -> Code)**: Viewer mutations (`ResizePlot`, `UpdatePlotLabel`, `EditLiteralText`, `UpdateTableStyle`) pass through `apply_viewer_mutation()` to generate minimal `TextEdit` slices applied via `rstudioapi::modifyRange()` (RStudio & Positron) or LSP `workspace/applyEdit`.
 - **Scientific-Integrity Lens Lock**: `ComputedLocked` expressions (`rword_add_bound_stat`) refuse silent hardcoding and emit `PatchOutcome::LockedReviewNote`.
 - **Echo-Guard (`SyncEpochGuard`)**: Records `(path, file_sha256, sync_epoch)` on every reverse write so the forward watcher suppresses its own bounce-back once without missing subsequent user edits.
+
+## 8. Self-Contained Pure-R Studio GUI (`crates/rword-ooxml/src/html.rs` + `r-pkg/R/gui.R`)
+
+- **Zero-External-Binary Preview & Editing**: `rword_preview()` renders lossless HTML5 with inline base64 DrawingML media, `<w:sdt>` badges, Track Changes, preflight, and GxP seal telemetry directly in the RStudio Viewer pane or browser.
+- **Interactive `rword Studio` (`rword_gui()`)**: Provides live `<w:sdt>` binding refresh, Chart Image Manager (upload/replace/remove `.png`/`.jpg`/`.svg`), editable/deletable paragraphs, body-text PII redaction (SG NRIC/FIN, email, phone, SSN, custom regex), GxP SHA-256 sealing, `tree-sitter-r` reverse AST patching + `Run Script & Refresh Preview`, and optional handoff to the native WordCraft GPU sidecar when installed.
+
+## 9. Tidyverse Copy-on-Modify & DuckDB Zero-Copy Layer (v5)
+
+- **Copy-on-Write ExternalPtr (`Arc<Document>`)**: `RwordDoc` wraps `Arc<Document>` and `Option<Arc<OpcPackage>>`, calling `Arc::make_mut()` on every builder method and returning a new handle. Linear `|>` chains stay in-place (`strong_count == 1`), while branched drafts copy cleanly—eliminating ExternalPtr reference-mutation surprises.
+- **DuckDB / `duckplyr` Pushdown & Out-of-Core Streaming**: `rword_add_table.tbl_lazy()`, `rword_add_table.duckplyr_df()`, and `rword_mail_merge()` push column projection (`tidyselect`) and `LIMIT` (`max_rows`) into DuckDB or stream batches via `DBI::dbFetch(res, n = batch_size)` + `withr::defer(DBI::dbClearResult(res))`.
+- **Zero-Copy Arrow Registration**: `rword_corpus_db()` wraps parallel Rust `rayon` corpus results into a `nanoarrow_array_stream` and transfers it cleanly into DuckDB via `DBI::dbWriteTableArrow()` (falling back to `DBI::dbWriteTable()` / `duckdb::duckdb_register()`), supporting both zero-copy in-memory analytics and persistent `.duckdb` audit databases when `dbdir != ":memory:"`.
+- **CRAN MSRV (`1.88.0`) & Lean Tarball Budget**: Keeping `rword-wordcraft-bridge` strictly synchronous (zero `tokio`) keeps `r-pkg/src/rust` lean and well below CRAN's `1.91.1` MSRV floor while `WordCraft` (`1.95`) stays out-of-process. Native Rust `arrow::ffi` crates (`arrow-array`, `arrow-schema`) were evaluated and deliberately omitted from `crates/rword-analytics/Cargo.toml` because they would add ~4–8 MB to `vendor.tar.xz` (exceeding CRAN's 10 MB tarball guideline alongside existing `8.94` MB assets); zero-copy Arrow C Stream bridging is handled cleanly on the R side via `nanoarrow::as_nanoarrow_array_stream()` + `DBI::dbWriteTableArrow()`.

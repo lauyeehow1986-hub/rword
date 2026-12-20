@@ -12,27 +12,15 @@
 #'   `unchanged_paragraphs`, `modified_paragraphs`, and `output_path`.
 #' @export
 rword_diff <- function(old_docx, new_docx, output_docx, author = "rword") {
-  if (!is.character(old_docx) || length(old_docx) != 1L || is.na(old_docx) ||
-      !nzchar(old_docx) || !file.exists(old_docx)) {
-    stop("`old_docx` must point to an existing `.docx` file.", call. = FALSE)
-  }
-  if (!is.character(new_docx) || length(new_docx) != 1L || is.na(new_docx) ||
-      !nzchar(new_docx) || !file.exists(new_docx)) {
-    stop("`new_docx` must point to an existing `.docx` file.", call. = FALSE)
-  }
-  if (!is.character(output_docx) || length(output_docx) != 1L || is.na(output_docx) ||
-      !nzchar(output_docx)) {
-    stop("`output_docx` must be a non-empty scalar character file path.", call. = FALSE)
-  }
-  if (!is.character(author) || length(author) != 1L || is.na(author) ||
-      !nzchar(trimws(author))) {
-    stop("`author` must be a non-empty scalar character string.", call. = FALSE)
-  }
+  norm_old <- as.character(.check_existing_file(old_docx))
+  norm_new <- as.character(.check_existing_file(new_docx))
+  .check_scalar_chr(output_docx, allow_blank = FALSE)
+  .check_scalar_chr(author, allow_blank = FALSE)
 
   raw <- rword_diff_docx(
-    normalizePath(old_docx, winslash = "/", mustWork = TRUE),
-    normalizePath(new_docx, winslash = "/", mustWork = TRUE),
-    output_docx,
+    norm_old,
+    norm_new,
+    as.character(fs::path_norm(output_docx)),
     author
   )
   summary <- jsonlite::fromJSON(raw, simplifyVector = TRUE)

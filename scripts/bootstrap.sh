@@ -8,7 +8,7 @@ cargo --version
 echo "==> Checking R installation..."
 R --version | head -n 1
 
-echo "==> Running full v4 workspace tests (including rword-sync tree-sitter-r lenses) (core, ooxml surgical/seal/redlines, analytics rayon, bridge)..."
+echo "==> Running full v5 workspace tests (including rword-sync tree-sitter-r lenses) (core, ooxml surgical/seal/redlines, analytics rayon, bridge)..."
 cargo test --workspace
 
 echo "==> Building rword-dev-mcp (release) for Antigravity IDE..."

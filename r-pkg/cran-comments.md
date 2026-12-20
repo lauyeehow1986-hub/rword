@@ -1,16 +1,10 @@
-## Resubmission
+## Release
 
-This is a resubmission addressing all NOTEs reported by the CRAN incoming
-pre-test (`rword_0.4.0_20261201_171058`):
-
-1. **Flagged words in `DESCRIPTION`**: Revised `Title` and `Description` to
-   replace technical shorthand (`AST`, `OOXML`, `debounced`, `docx`,
-   `preflight`, `sanitization`) with plain English descriptions and added
-   explicit `Depends: R (>= 4.1.0)`.
-2. **Windows non-portable flag `-W`**: Replaced `pwd -W` in
-   `src/Makevars.win` with `cygpath -m`, resolving the spurious `-W` flag
-   detection during `00install.out` scanning (`* checking compilation flags
-   used ... OK`).
+This is the `0.5.0` release of `rword`, adding copy-on-modify `Arc<Document>`
+document handles, tidyverse API standardization (`cli`, `rlang`, `tidyselect`,
+`tibble`, `fs`, `withr`), DuckDB / `dbplyr` / `duckplyr` SQL pushdown,
+zero-copy `nanoarrow` corpus ingestion (`rword_corpus_db()`), out-of-core
+streaming mail merge (`rword_mail_merge()`), and `rword Studio` 2.0.
 
 ## R CMD check results
 
@@ -20,43 +14,39 @@ Rtools45):
 
 0 errors | 0 warnings | 2 notes
 
-* checking CRAN incoming feasibility ... NOTE
-  Maintainer: 'Yee How Lau <lauyeehow1986@gmail.com>'
-  New submission
-  Size of tarball: 8930029 bytes
-
-  This is the initial CRAN submission of `rword` (`0.4.0`). The source tarball
-  is 8.52 MiB (8,930,029 bytes) because `src/rust/vendor.tar.xz` (8.07 MiB /
-  8,459,400 bytes) bundles all locked Rust crates (including `ooxmlsdk`,
-  `tree-sitter-r`, `rayon`, and `extendr-api`) needed for 100% offline CRAN
-  compilation (`CARGO_NET_OFFLINE=true`) without network access.
-
-* checking for non-standard things in the check directory ... NOTE
-  Temporary `'NULL'` output artifact under Windows `R CMD check`.
+* `checking CRAN incoming feasibility ... NOTE`:
+  `New submission`, `Size of tarball: 9122202 bytes` (includes offline
+  vendored Rust crate archive `src/rust/vendor.tar.xz`).
+* `checking for non-standard things in the check directory ... NOTE`:
+  `Found the following files/directories: ''NULL''` (known Windows local check
+  artifact).
 
 ## Test environments
 
-* Local: Windows 11 x64, R 4.5.2 (Rtools45, rustc 1.100.1), offline tarball
-* GitHub Actions 3-OS matrix (`r-lib/actions/check-r-package@v2`):
-  - `ubuntu-latest` (R release, x86_64)
-  - `macos-latest` (R release, arm64)
-  - `windows-latest` (R release, Rtools x64)
-* R-hub v2 / Win-builder targets: `windows-x86_64-devel`,
-  `ubuntu-gcc-release`, `macos-arm64-release`
+* Local: Windows 11 x64 (build 26300), R 4.5.2 (Rtools45, GCC 14.3.0), offline
+  tarball (`9,122,202` bytes), `0 errors | 0 warnings | 2 notes`.
+* GitHub Actions multi-OS matrix (`r-lib/actions/check-r-package@v2`):
+  - `ubuntu-latest` (R release, x86_64, `stable`)
+  - `macos-latest` (R release, arm64, `stable`)
+  - `windows-latest` (R release, Rtools x64, `stable`)
+  - `ubuntu-latest` dedicated Rust MSRV `1.88.0` lane (`cargo test --workspace` + offline `R CMD check --as-cran`)
+* Win-builder / macOS builder targets:
+  `windows-x86_64-devel`, `macos-arm64-release` `[PENDING — populate after unsandboxed submission]`
 
 ## Vendored Rust dependencies & tarball size
 
 To support fully offline CRAN builds (`CARGO_NET_OFFLINE=true` and
-`CARGO_BUILD_JOBS=2`), all Rust dependencies required by `src/rust/Cargo.toml`
-and the five internal pure-Rust workspace crates are vendored in
-`src/rust/vendor.tar.xz`, unpacked into `src/rust` and configured under a
-local `src/.cargo/config.toml` (`CARGO_HOME=$(CURDIR)/.cargo`) during
-`configure` / `configure.win`, and removed after staticlib linking via
-`Makevars` / `Makevars.win` (`C_clean`) and `cleanup`.
+`CARGO_BUILD_JOBS=2`) targeting Rust MSRV `>= 1.88.0`, all Rust dependencies
+required by `src/rust/Cargo.toml` and the five internal pure-Rust workspace
+crates are vendored in `src/rust/vendor.tar.xz`, unpacked into `src/rust` and
+configured under a local `src/.cargo/config.toml`
+(`CARGO_HOME=$(CURDIR)/.cargo`) during `configure` / `configure.win`, and
+removed after staticlib linking via `Makevars` / `Makevars.win` (`C_clean`)
+and `cleanup`.
 
-* Source tarball (`rword_0.4.0.tar.gz`) size: 8,930,029 bytes (8.52 MiB / 8.93 MB)
-* Vendored Rust archive (`src/rust/vendor.tar.xz`) size: 8,459,400 bytes (8.07 MiB / 8.46 MB)
-* Installed size (Windows x64): 24.5 Mb (`libs`: 23.6 Mb)
+* Source tarball (`rword_0.5.0.tar.gz`) size: `9,122,202` bytes (`8.70 MiB`)
+* Vendored Rust archive (`src/rust/vendor.tar.xz`) size: `8,462,012` bytes (`8.07 MiB`, includes patched `serde 1.0.230` & `serde_json 1.0.157`)
+* Installed size (Windows x64): `24.9Mb` (`libs`: `23.7Mb`)
 
 ## Downstream dependencies
 

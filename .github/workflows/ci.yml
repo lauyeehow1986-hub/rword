@@ -1,4 +1,4 @@
-name: rword v4 CI
+name: rword v5 CI
 
 on:
   push:
@@ -84,6 +84,52 @@ jobs:
             print(url_res)
             stop("URL check failed with ", nrow(url_res), " issue(s).", call. = FALSE)
           }
+
+  rust-msrv:
+    name: Rust MSRV 1.88.0 (Workspace + r-pkg)
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: "1.88.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: msrv-1.88.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: r-pkg/src/rust
+          shared-key: msrv-1.88.0-r-pkg
+      - name: Verify active Rust MSRV 1.88.0 (overrides root rust-toolchain.toml)
+        shell: bash
+        run: rustc --version | grep -q "^rustc 1\.88\.0"
+      - name: Run Rust workspace tests on MSRV 1.88.0
+        run: cargo test --workspace
+      - name: Verify rword-wordcraft-bridge has no tokio dependency
+        run: |
+          ! cargo tree -p rword-wordcraft-bridge --edges normal | grep -q "tokio"
+      - name: Install xz on Linux
+        run: sudo apt-get update && sudo apt-get install -y xz-utils
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: r-pkg
+          extra-packages: any::rcmdcheck
+      - name: Generate offline Rust vendor tarball
+        shell: bash
+        run: |
+          bash scripts/vendor-for-cran.sh
+          test -f r-pkg/src/rust/vendor.tar.xz
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          working-directory: r-pkg
+          args: 'c("--as-cran", "--no-manual")'
+          build_args: 'c("--no-manual")'
+        env:
+          RUSTUP_TOOLCHAIN: "1.88.0"
+          CARGO_NET_OFFLINE: "true"
+          CARGO_BUILD_JOBS: "2"
 
   linux-sanitizers:
     name: Linux Sanitizers, Valgrind, Miri, Coverage & Fuzz

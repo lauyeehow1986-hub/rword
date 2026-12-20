@@ -7,7 +7,7 @@ cargo --version
 Write-Host "==> Checking R installation..."
 R --version | Select-Object -First 1
 
-Write-Host "==> Running full v4 workspace tests (including rword-sync tree-sitter-r lenses)..."
+Write-Host "==> Running full v5 workspace tests (including rword-sync tree-sitter-r lenses)..."
 cargo test --workspace
 
 Write-Host "==> Building rword-dev-mcp (release) for Antigravity IDE..."

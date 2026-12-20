@@ -2,17 +2,17 @@ Authors and Third-Party Rust Crate Attributions for the 'rword' R Package
 ==========================================================================
 
 R Package:
-  rword 0.4.0
+  rword 0.5.0
   Authors: rword Contributors <maintainers@example.org>
   License: MIT + file LICENSE (Copyright 2026 rword Contributors)
 
 Internal Rust Crates Compiled into librword_r (r-pkg/src/rust):
-  - rword_r 0.4.0 (R FFI staticlib crate; part of rword, MIT + file LICENSE)
-  - rword-core 0.4.0 (MIT OR Apache-2.0)
-  - rword-ooxml 0.4.0 (MIT OR Apache-2.0)
-  - rword-analytics 0.4.0 (MIT OR Apache-2.0)
-  - rword-wordcraft-bridge 0.4.0 (MIT OR Apache-2.0)
-  - rword-sync 0.4.0 (MIT OR Apache-2.0)
+  - rword_r 0.5.0 (R FFI staticlib crate; part of rword, MIT + file LICENSE)
+  - rword-core 0.5.0 (MIT OR Apache-2.0)
+  - rword-ooxml 0.5.0 (MIT OR Apache-2.0)
+  - rword-analytics 0.5.0 (MIT OR Apache-2.0)
+  - rword-wordcraft-bridge 0.5.0 (MIT OR Apache-2.0)
+  - rword-sync 0.5.0 (MIT OR Apache-2.0)
 
 External Sidecar Note:
   WordCraft (wordcraft / wordcraft-cli, https://github.com/storytold/wordcraft)

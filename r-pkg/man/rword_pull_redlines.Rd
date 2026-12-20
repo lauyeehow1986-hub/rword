@@ -21,12 +21,12 @@ rword_pull_redlines(
 \item{source_qmd}{Alias for \code{source_path} (for Quarto/R Markdown workflows).}
 }
 \value{
-A \code{data.frame} of redline/comment events (when \code{format = "data.frame"})
+A \code{tibble} of redline/comment events (when \code{format = "data.frame"})
 or a parsed \code{RedlinePatch} list with \code{source_path}, \code{unified_diff},
 \code{hunks_applied}, and \code{unresolved_notes} (when \code{format = "patch"}).
 }
 \description{
-When \code{format = "data.frame"} (default), returns a structured \code{data.frame} of
+When \code{format = "data.frame"} (default), returns a structured \code{tibble} of
 revisions and threaded margin comments. When \code{format = "patch"}, generates a
 unified diff patch targeting a \code{.qmd}/\code{.Rmd}/\code{.R} \code{source_path} (or \code{source_qmd}).
 }

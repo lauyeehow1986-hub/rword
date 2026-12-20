@@ -18,7 +18,7 @@ rword_with_device(
 )
 }
 \arguments{
-\item{doc}{An \code{RwordDoc} object.}
+\item{doc}{An \code{rword_doc} (\code{RwordDoc}) object.}
 
 \item{binding_id}{Unique binding identifier for the \verb{<w:sdt>} Content Control.}
 
@@ -39,9 +39,10 @@ rword_with_device(
 \item{alt_text}{Alternative text description stored on the embedded image.}
 }
 \value{
-Invisibly returns \code{doc} for pipe chaining (\verb{|>}).
+Invisibly returns the updated copy-on-modify \code{rword_doc} (\code{RwordDoc}) object.
 }
 \description{
-Opens an \code{rword_device()}, guarantees closure and embedding via \code{on.exit()},
-evaluates \code{expr}, and returns \code{doc} invisibly for pipe chaining.
+Opens an \code{rword_device()}, guarantees closure via \code{on.exit()}, evaluates
+\code{expr}, and returns the new copy-on-modify \code{rword_doc} invisibly for pipe
+chaining.
 }

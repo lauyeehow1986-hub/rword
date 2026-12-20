@@ -1,6 +1,6 @@
 Package: rword
 Title: Bidirectional Rust Word Processor and Surgical Document Engine
-Version: 0.4.0
+Version: 0.5.0
 Authors@R: 
     person("Yee How", "Lau", email = "lauyeehow1986@gmail.com", role = c("aut", "cre", "cph"))
 Description: Provides a pure-Rust, Microsoft Office-independent lossless Office Open
@@ -26,27 +26,41 @@ SystemRequirements: Cargo (Rust's package manager), rustc (>= 1.88.0), xz
 Depends:
     R (>= 4.1.0)
 Imports:
+    cli,
+    fs,
+    glue,
     grDevices,
     jsonlite,
     processx,
+    rlang,
+    tibble,
+    tidyselect,
     tools,
-    utils
+    utils,
+    vctrs,
+    withr
 Suggests:
     bench,
+    DBI,
+    dbplyr,
+    dplyr,
+    duckdb,
+    duckplyr,
     flextable,
     ggplot2,
     gt,
     htmltools,
     knitr,
     later,
+    nanoarrow,
     officer,
+    pillar,
     ragg,
     rmarkdown,
     rstudioapi,
     shiny,
     svglite,
     testthat (>= 3.0.0),
-    tibble,
     xml2
 Enhances:
     targets

@@ -1188,7 +1188,7 @@ impl ServerHandler for RwordDevServer {
     fn get_info(&self) -> ServerInfo {
         ServerInfo {
             instructions: Some(
-                "rword-dev-mcp v4 (11 tools including bidirectional tree-sitter-r lens sync): Verification, OOXML round-trip, redlines/preflight, parallel corpus benchmark, WordCraft probe, and R CMD check MCP server."
+                "rword-dev-mcp v5 (11 tools including bidirectional tree-sitter-r lens sync): Verification, OOXML round-trip, redlines/preflight, parallel corpus benchmark, WordCraft probe, and R CMD check MCP server."
                     .into(),
             ),
             capabilities: ServerCapabilities::builder().enable_tools().build(),

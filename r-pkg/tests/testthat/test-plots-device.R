@@ -160,12 +160,12 @@ test_that("rword_device, rword_dev_off, and rword_with_device capture base and g
   expect_s3_class(dev, "rword_device")
   expect_output(print(dev), "<rword_device \\[open\\]")
   graphics::plot(1:5, 1:5, main = "Base R Graphic")
-  ret <- rword_dev_off(dev)
+  doc <- rword_dev_off(dev)
   expect_true(isTRUE(dev$closed))
   expect_output(print(dev), "<rword_device \\[closed\\]")
-  expect_s3_class(ret, c("rword_doc", "RwordDoc"))
+  expect_s3_class(doc, c("rword_doc", "RwordDoc"))
 
-  rword_with_device(
+  doc <- rword_with_device(
     doc,
     "fig_base_with",
     {
@@ -180,7 +180,7 @@ test_that("rword_device, rword_dev_off, and rword_with_device capture base and g
   expected_bindings <- 2L
   if (requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("svglite", quietly = TRUE)) {
     p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg)) + ggplot2::geom_point()
-    rword_with_device(
+    doc <- rword_with_device(
       doc,
       "fig_gg_svg",
       {

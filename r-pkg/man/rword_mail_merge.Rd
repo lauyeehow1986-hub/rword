@@ -2,7 +2,7 @@
 % Please edit documentation in R/bindings.R
 \name{rword_mail_merge}
 \alias{rword_mail_merge}
-\title{Perform a surgical \verb{<w:sdt>} mail merge across rows of a \code{data.frame}}
+\title{Perform a surgical \verb{<w:sdt>} mail merge (including out-of-core DuckDB streaming)}
 \usage{
 rword_mail_merge(
   template_docx,
@@ -11,31 +11,45 @@ rword_mail_merge(
   format = c("docx", "pdf"),
   filename_col = NULL,
   prefix = "merged_",
-  na_string = ""
+  na_string = "",
+  cols = tidyselect::everything(),
+  batch_size = 500L,
+  data = NULL
 )
 }
 \arguments{
 \item{template_docx}{Path to the template \code{.docx} file containing \verb{<w:sdt>} bindings.}
 
-\item{data_df}{A \code{data.frame} whose columns correspond to \verb{<w:sdt>} binding IDs.}
+\item{data_df}{A \code{data.frame}, \code{tibble}, \code{duckplyr_df}, \code{tbl_lazy}, or \code{DBIResult}
+whose selected columns correspond to \verb{<w:sdt>} binding IDs.}
 
 \item{output_dir}{Directory where merged output files are written (created if needed).}
 
 \item{format}{Output format: \code{"docx"} (default) or \code{"pdf"}.}
 
-\item{filename_col}{Optional column name in \code{data_df} used to derive per-row output
-filenames (sanitized against \verb{[^A-Za-z0-9._-]}, falling back to \code{prefix} + row index).}
+\item{filename_col}{Optional column name supplying per-row output filenames
+(sanitized against \verb{[^A-Za-z0-9._-]}, falling back to \code{prefix} + row index).}
 
 \item{prefix}{Filename prefix used when \code{filename_col} is \code{NULL} or sanitizes to empty
 (default \code{"merged_"}).}
 
 \item{na_string}{String used to replace \code{NA} cells (default \code{""}).}
+
+\item{cols}{\verb{<tidy-select>} Columns mapped to \verb{<w:sdt>} binding IDs. Defaults
+to \code{everything()}.}
+
+\item{batch_size}{Positive integer number of rows fetched per DuckDB/DBI batch
+when streaming out-of-core (default \code{500L}).}
+
+\item{data}{Optional alias for \code{data_df} used when \code{data_df} is omitted.}
 }
 \value{
-A \code{data.frame} with columns \code{row}, \code{docx_path}, \code{output_path}, and \code{matched_bindings}.
+A \code{tibble} with columns \code{row}, \code{docx_path}, \code{output_path}, and \code{matched_bindings}.
 }
 \description{
-For each row of \code{data_df}, clones \code{template_docx}, surgically refreshes
-\verb{<w:sdt>} bindings matching column names via \code{rword_refresh()}, and optionally
-exports each merged \code{.docx} to \code{.pdf} using \code{wordcraft-cli}.
+For each row of \code{data_df} (or \code{data}), clones \code{template_docx}, surgically
+refreshes \verb{<w:sdt>} bindings matching selected column names via
+\code{\link[=rword_refresh]{rword_refresh()}}, and optionally exports each merged \code{.docx} to \code{.pdf}
+using \code{wordcraft-cli}. For \code{tbl_lazy} (\code{dbplyr}/DuckDB) and \code{DBIResult}
+inputs, rows are streamed out-of-core in chunks via \code{DBI::dbFetch()}.
 }

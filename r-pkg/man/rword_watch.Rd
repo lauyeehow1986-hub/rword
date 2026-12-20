@@ -39,7 +39,7 @@ viewer mutations with \verb{(session, since_epoch, state)}. Defaults to polling
 \code{rword_cmd(session, "poll_mutations", ...)} when a live \code{rword_session} is attached.}
 }
 \value{
-An \code{rword_watcher} environment handle; stop it with \code{rword_stop_watch()}.
+An \code{rword_watcher} reference-semantic environment handle; stop it with \code{rword_stop_watch()}.
 }
 \description{
 Uses \code{later::later()} on R's top-level event loop (keeping the console 100\%
@@ -54,4 +54,9 @@ re-runs the script/dirty bindings, and refreshes \code{docx_path} / live \code{s
 and patches \code{script_path} via \code{rword_apply_reverse_patch()} while locking
 computed statistical expressions against silent hardcoding.
 }
+}
+\details{
+Note: Unlike copy-on-modify \code{rword_doc} (\code{RwordDoc}) values, an
+\code{rword_watcher} is an explicit reference-semantic handle to a running
+background \code{later} event loop and native filesystem watcher.
 }

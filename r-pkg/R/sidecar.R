@@ -12,10 +12,8 @@
 .wordcraft_platform_spec <- function(version = "0.19.1",
                                      sysname = Sys.info()[["sysname"]],
                                      machine = Sys.info()[["machine"]]) {
+  .check_scalar_chr(version, allow_empty = FALSE, allow_blank = FALSE)
   version <- as.character(version)[[1L]]
-  if (is.na(version) || !nzchar(version)) {
-    stop("`version` must be a non-empty string.", call. = FALSE)
-  }
 
   sys <- tolower(as.character(sysname)[[1L]])
   mach <- tolower(as.character(machine)[[1L]])
@@ -29,7 +27,7 @@
     } else if (is_arm64) {
       asset <- sprintf("wordcraft-%s-windows-arm64-portable.zip", version)
     } else {
-      stop("Unsupported Windows architecture for WordCraft: ", machine, call. = FALSE)
+      cli::cli_abort("Unsupported Windows architecture for WordCraft: {.val {machine}}.")
     }
     bin_name <- "wordcraft.exe"
     cli_name <- "wordcraft-cli.exe"
@@ -43,12 +41,12 @@
     } else if (is_arm64) {
       asset <- sprintf("wordcraft-%s-linux-aarch64.tar.gz", version)
     } else {
-      stop("Unsupported Linux architecture for WordCraft: ", machine, call. = FALSE)
+      cli::cli_abort("Unsupported Linux architecture for WordCraft: {.val {machine}}.")
     }
     bin_name <- "wordcraft"
     cli_name <- "wordcraft-cli"
   } else {
-    stop("Unsupported operating system for WordCraft: ", sysname, call. = FALSE)
+    cli::cli_abort("Unsupported operating system for WordCraft: {.val {sysname}}.")
   }
 
   list(
@@ -66,7 +64,7 @@
 #' @return Lowercase 64-character hex digest, or `NULL` if not found.
 #' @keywords internal
 .lookup_sha256sum <- function(sums_path, asset_name) {
-  if (!file.exists(sums_path)) {
+  if (!fs::file_exists(sums_path)) {
     return(NULL)
   }
   lines <- readLines(sums_path, warn = FALSE)
@@ -75,7 +73,7 @@
     parts <- regmatches(ln, m)[[1L]]
     if (length(parts) == 3L) {
       entry <- parts[[3L]]
-      if (identical(entry, asset_name) || identical(basename(entry), asset_name)) {
+      if (identical(entry, asset_name) || identical(as.character(fs::path_file(entry)), asset_name)) {
         return(tolower(parts[[2L]]))
       }
     }
@@ -92,23 +90,21 @@
 #' @return Path to the installed GUI binary in `dest_dir`.
 #' @keywords internal
 .install_from_staged_dir <- function(stage_dir, dest_dir, bin_name, cli_name) {
-  all_files <- list.files(stage_dir, recursive = TRUE, full.names = TRUE, include.dirs = FALSE)
-  base_names <- basename(all_files)
+  all_files <- as.character(fs::dir_ls(stage_dir, recurse = TRUE, type = "file"))
+  base_names <- as.character(fs::path_file(all_files))
 
   bin_matches <- all_files[base_names == bin_name]
   if (length(bin_matches) == 0L) {
-    stop("Extracted WordCraft archive did not contain '", bin_name, "'.", call. = FALSE)
+    cli::cli_abort("Extracted WordCraft archive did not contain {.file {bin_name}}.")
   }
 
-  cached_bin <- file.path(dest_dir, bin_name)
-  if (!isTRUE(file.copy(bin_matches[[1L]], cached_bin, overwrite = TRUE))) {
-    stop("Failed to copy WordCraft binary to ", cached_bin, call. = FALSE)
-  }
+  cached_bin <- as.character(fs::path_norm(fs::path(dest_dir, bin_name)))
+  fs::file_copy(bin_matches[[1L]], cached_bin, overwrite = TRUE)
 
   cli_matches <- all_files[base_names == cli_name]
   if (length(cli_matches) > 0L) {
-    cached_cli <- file.path(dest_dir, cli_name)
-    file.copy(cli_matches[[1L]], cached_cli, overwrite = TRUE)
+    cached_cli <- as.character(fs::path_norm(fs::path(dest_dir, cli_name)))
+    fs::file_copy(cli_matches[[1L]], cached_cli, overwrite = TRUE)
   }
 
   cached_bin
@@ -135,148 +131,150 @@ rword_install_gui <- function(version = "0.19.1",
                               dest_dir = tools::R_user_dir("rword", "cache"),
                               mirror_dir = getOption("rword.mirror_dir", NULL),
                               force = FALSE) {
-  dir.create(dest_dir, recursive = TRUE, showWarnings = FALSE)
+  .check_scalar_chr(dest_dir, allow_empty = FALSE, allow_blank = FALSE)
+  fs::dir_create(dest_dir)
+  dest_dir_norm <- as.character(fs::path_norm(dest_dir))
   spec <- .wordcraft_platform_spec(version = version)
-  cached_bin <- file.path(dest_dir, spec$bin_name)
-  cached_cli <- file.path(dest_dir, spec$cli_name)
+  cached_bin <- as.character(fs::path_norm(fs::path(dest_dir_norm, spec$bin_name)))
+  cached_cli <- as.character(fs::path_norm(fs::path(dest_dir_norm, spec$cli_name)))
 
-  if (is.null(url) && is.null(mirror_dir) && !isTRUE(force)) {
-    if (file.exists(cached_bin)) {
+  if (is.null(url) && is.null(mirror_dir) && !rlang::is_true(force)) {
+    if (fs::file_exists(cached_bin)) {
       return(cached_bin)
     }
     on_path <- unname(Sys.which(spec$bin_name))
     if (nzchar(on_path)) {
       return(on_path)
     }
-    stop(
-      "WordCraft GUI binary ('", spec$bin_name, "') not found in cache (", dest_dir, ") or PATH. ",
-      "Supply `url` + `sha256` (e.g. ", spec$url, ") or `mirror_dir` containing ", spec$asset, ".",
-      call. = FALSE
-    )
+    cli::cli_abort(c(
+      "WordCraft GUI binary ({.file {spec$bin_name}}) not found in cache ({.path {dest_dir_norm}}) or {.envvar PATH}.",
+      "i" = "Supply {.arg url} + {.arg sha256} (e.g. {.url {spec$url}}) or {.arg mirror_dir} containing {.file {spec$asset}}."
+    ))
   }
 
   if (is.null(url) && !is.null(mirror_dir)) {
-    mirror_asset <- file.path(mirror_dir, spec$asset)
-    if (!file.exists(mirror_asset)) {
-      stop(
-        "WordCraft asset '", spec$asset, "' not found in mirror_dir (", mirror_dir, ").",
-        call. = FALSE
+    .check_scalar_chr(mirror_dir, allow_empty = FALSE, allow_blank = FALSE)
+    mirror_dir_norm <- as.character(fs::path_norm(mirror_dir))
+    mirror_asset <- as.character(fs::path_norm(fs::path(mirror_dir_norm, spec$asset)))
+    if (!fs::file_exists(mirror_asset)) {
+      cli::cli_abort(
+        "WordCraft asset {.file {spec$asset}} not found in {.arg mirror_dir} ({.path {mirror_dir_norm}})."
       )
     }
-    if (is.null(sha256) || !nzchar(sha256)) {
-      sha256 <- .lookup_sha256sum(file.path(mirror_dir, "SHA256SUMS.txt"), spec$asset)
+    if (!rlang::is_string(sha256) || !nzchar(sha256)) {
+      sha256 <- .lookup_sha256sum(
+        as.character(fs::path(mirror_dir_norm, "SHA256SUMS.txt")),
+        spec$asset
+      )
     }
     source_loc <- mirror_asset
   } else if (!is.null(url)) {
+    .check_scalar_chr(url, allow_empty = FALSE, allow_blank = FALSE)
     source_loc <- as.character(url)[[1L]]
   } else {
-    if (is.null(sha256) || !is.character(sha256) || length(sha256) != 1L || is.na(sha256) || !nzchar(sha256)) {
-      stop(
-        "Cannot force-install WordCraft without `sha256` (and `url` or `mirror_dir`).",
-        call. = FALSE
+    if (!rlang::is_string(sha256) || !nzchar(sha256)) {
+      cli::cli_abort(
+        "Cannot force-install WordCraft without {.arg sha256} (and {.arg url} or {.arg mirror_dir})."
       )
     }
     source_loc <- spec$url
   }
 
   clean_src <- sub("[?#].*$", "", source_loc)
-  archive <- file.path(dest_dir, basename(clean_src))
+  archive <- as.character(fs::path_norm(fs::path(dest_dir_norm, basename(clean_src))))
 
   local_src <- NULL
-  if (file.exists(source_loc)) {
-    local_src <- source_loc
+  if (!grepl("^[A-Za-z]+://", source_loc) && fs::file_exists(source_loc)) {
+    local_src <- as.character(fs::path_norm(source_loc))
   } else if (grepl("^file://", source_loc, ignore.case = TRUE)) {
     candidate <- sub("^file://", "", source_loc, ignore.case = TRUE)
     if (.Platform$OS.type == "windows" && grepl("^/[A-Za-z]:", candidate)) {
       candidate <- substring(candidate, 2L)
     }
-    if (file.exists(candidate)) {
-      local_src <- candidate
+    if (fs::file_exists(candidate)) {
+      local_src <- as.character(fs::path_norm(candidate))
     }
   }
 
   copied_to_archive <- TRUE
   if (!is.null(local_src)) {
     same_path <- identical(
-      normalizePath(local_src, winslash = "/", mustWork = FALSE),
-      normalizePath(archive, winslash = "/", mustWork = FALSE)
+      as.character(fs::path_norm(fs::path_abs(local_src))),
+      as.character(fs::path_norm(fs::path_abs(archive)))
     )
     if (same_path) {
       copied_to_archive <- FALSE
-    } else if (!isTRUE(file.copy(local_src, archive, overwrite = TRUE))) {
-      stop("Failed to copy local WordCraft artifact from ", local_src, " to ", archive, call. = FALSE)
+    } else {
+      fs::file_copy(local_src, archive, overwrite = TRUE)
     }
   } else {
     utils::download.file(source_loc, destfile = archive, mode = "wb", quiet = FALSE)
   }
 
-  if (is.null(sha256) || !is.character(sha256) || length(sha256) != 1L || is.na(sha256) || !nzchar(sha256)) {
-    if (copied_to_archive) unlink(archive)
-    stop(
-      "SHA-256 checksum is required to install WordCraft; refusing unverified artifact.",
-      call. = FALSE
+  if (!rlang::is_string(sha256) || !nzchar(sha256)) {
+    if (copied_to_archive && fs::file_exists(archive)) fs::file_delete(archive)
+    cli::cli_abort(
+      "SHA-256 checksum is required to install WordCraft; refusing unverified artifact."
     )
   }
 
   actual <- rword_file_sha256(archive)
   if (!identical(tolower(actual), tolower(sha256))) {
-    if (copied_to_archive) unlink(archive)
-    stop(
-      "SHA-256 mismatch for WordCraft binary archive (expected ",
-      sha256, ", got ", actual, ").",
-      call. = FALSE
+    if (copied_to_archive && fs::file_exists(archive)) fs::file_delete(archive)
+    cli::cli_abort(
+      "SHA-256 mismatch for WordCraft binary archive (expected {.val {sha256}}, got {.val {actual}})."
     )
   }
 
   if (grepl("\\.zip$", archive, ignore.case = TRUE)) {
-    stage_dir <- tempfile("wordcraft_unzip_")
-    on.exit(unlink(stage_dir, recursive = TRUE, force = TRUE), add = TRUE)
-    dir.create(stage_dir, recursive = TRUE, showWarnings = FALSE)
+    stage_dir <- as.character(fs::file_temp("wordcraft_unzip_"))
+    withr::defer(if (fs::dir_exists(stage_dir)) fs::dir_delete(stage_dir))
+    fs::dir_create(stage_dir)
     utils::unzip(archive, exdir = stage_dir)
-    .install_from_staged_dir(stage_dir, dest_dir, spec$bin_name, spec$cli_name)
+    .install_from_staged_dir(stage_dir, dest_dir_norm, spec$bin_name, spec$cli_name)
   } else if (grepl("\\.(tar\\.gz|tgz)$", archive, ignore.case = TRUE)) {
-    stage_dir <- tempfile("wordcraft_untar_")
-    on.exit(unlink(stage_dir, recursive = TRUE, force = TRUE), add = TRUE)
-    dir.create(stage_dir, recursive = TRUE, showWarnings = FALSE)
+    stage_dir <- as.character(fs::file_temp("wordcraft_untar_"))
+    withr::defer(if (fs::dir_exists(stage_dir)) fs::dir_delete(stage_dir))
+    fs::dir_create(stage_dir)
     rc <- utils::untar(archive, exdir = stage_dir)
     if (!identical(as.integer(rc), 0L)) {
-      stop("Failed to extract tar archive: ", archive, call. = FALSE)
+      cli::cli_abort("Failed to extract tar archive: {.path {archive}}.")
     }
-    .install_from_staged_dir(stage_dir, dest_dir, spec$bin_name, spec$cli_name)
+    .install_from_staged_dir(stage_dir, dest_dir_norm, spec$bin_name, spec$cli_name)
   } else if (grepl("\\.dmg$", archive, ignore.case = TRUE)) {
     if (!identical(tolower(Sys.info()[["sysname"]]), "darwin")) {
-      stop("Cannot extract macOS .dmg archive on non-macOS host: ", archive, call. = FALSE)
+      cli::cli_abort("Cannot extract macOS .dmg archive on non-macOS host: {.path {archive}}.")
     }
-    mnt_dir <- tempfile("wordcraft_dmg_")
-    on.exit({
+    mnt_dir <- as.character(fs::file_temp("wordcraft_dmg_"))
+    withr::defer({
       system2("hdiutil", c("detach", shQuote(mnt_dir), "-quiet"), stdout = FALSE, stderr = FALSE)
-      unlink(mnt_dir, recursive = TRUE, force = TRUE)
-    }, add = TRUE)
-    dir.create(mnt_dir, recursive = TRUE, showWarnings = FALSE)
+      if (fs::dir_exists(mnt_dir)) fs::dir_delete(mnt_dir)
+    })
+    fs::dir_create(mnt_dir)
     rc <- system2("hdiutil", c("attach", shQuote(archive), "-nobrowse", "-readonly", "-mountpoint", shQuote(mnt_dir)))
     if (!identical(as.integer(rc), 0L)) {
-      stop("Failed to mount macOS disk image: ", archive, call. = FALSE)
+      cli::cli_abort("Failed to mount macOS disk image: {.path {archive}}.")
     }
-    .install_from_staged_dir(mnt_dir, dest_dir, spec$bin_name, spec$cli_name)
+    .install_from_staged_dir(mnt_dir, dest_dir_norm, spec$bin_name, spec$cli_name)
   } else {
     same_bin <- identical(
-      normalizePath(archive, winslash = "/", mustWork = FALSE),
-      normalizePath(cached_bin, winslash = "/", mustWork = FALSE)
+      as.character(fs::path_norm(fs::path_abs(archive))),
+      as.character(fs::path_norm(fs::path_abs(cached_bin)))
     )
-    if (!same_bin && !isTRUE(file.copy(archive, cached_bin, overwrite = TRUE))) {
-      stop("Failed to install raw WordCraft binary to ", cached_bin, call. = FALSE)
+    if (!same_bin) {
+      fs::file_copy(archive, cached_bin, overwrite = TRUE)
     }
   }
 
   if (.Platform$OS.type != "windows") {
-    Sys.chmod(cached_bin, mode = "0755")
-    if (file.exists(cached_cli)) {
-      Sys.chmod(cached_cli, mode = "0755")
+    fs::file_chmod(cached_bin, mode = "0755")
+    if (fs::file_exists(cached_cli)) {
+      fs::file_chmod(cached_cli, mode = "0755")
     }
   }
 
-  if (!file.exists(cached_bin)) {
-    stop("WordCraft binary was not found after installation at ", cached_bin, call. = FALSE)
+  if (!fs::file_exists(cached_bin)) {
+    cli::cli_abort("WordCraft binary was not found after installation at {.path {cached_bin}}.")
   }
 
   cached_bin
@@ -288,6 +286,10 @@ rword_install_gui <- function(version = "0.19.1",
 #' local JSON control channel enabled (`--control <port>`), keeping RStudio,
 #' Positron, and R console sessions completely non-blocking and main-thread safe.
 #'
+#' Note: Unlike copy-on-modify `rword_doc` (`RwordDoc`) values, an
+#' `rword_session` is an explicit reference-semantic handle to a live external
+#' out-of-process OS process.
+#'
 #' @param path Optional `.docx` (or `.odt`/`.rtf`/`.md`/`.doc`) file path to open.
 #' @param port Loopback TCP port for WordCraft's JSON control channel (default `7981L`).
 #' @param control_key Optional control-channel authentication key.
@@ -295,36 +297,45 @@ rword_install_gui <- function(version = "0.19.1",
 #' @param wgpu_backend Optional GPU backend override (`"dx12"`, `"vulkan"`, `"gl"`,
 #'   `"metal"`, `"dx11"`, or `"auto"`), passed as `WGPU_BACKEND` in the child
 #'   process environment (defaults to `getOption("rword.wgpu_backend", NULL)`).
-#' @return An S3 `rword_session` object wrapping the live `processx::process`.
+#' @return An S3 `rword_session` reference handle wrapping the live `processx::process`.
 #' @export
 rword_open <- function(path = NULL,
                        port = 7981L,
                        control_key = "",
                        wordcraft_bin = NULL,
                        wgpu_backend = getOption("rword.wgpu_backend", NULL)) {
-  port <- as.integer(port)[[1L]]
+  if (is.null(port) || length(port) != 1L || !rlang::is_scalar_integerish(port)) {
+    cli::cli_abort("{.arg port} must be a positive integer TCP port.")
+  }
+  port <- vctrs::vec_cast(port, integer())[[1L]]
+  if (is.na(port) || port <= 0L) {
+    cli::cli_abort("{.arg port} must be a positive integer TCP port.")
+  }
   valid_backends <- c("dx12", "vulkan", "gl", "metal", "dx11", "auto")
   if (!is.null(wgpu_backend)) {
-    if (!is.character(wgpu_backend) || length(wgpu_backend) != 1L || is.na(wgpu_backend)) {
-      stop("`wgpu_backend` must be NULL or a single string.", call. = FALSE)
+    if (!rlang::is_string(wgpu_backend)) {
+      cli::cli_abort("`wgpu_backend` must be NULL or a single string.")
     }
     wgpu_backend <- tolower(wgpu_backend)
     if (!wgpu_backend %in% valid_backends) {
-      stop(
-        "Invalid `wgpu_backend` ('", wgpu_backend, "'). Must be one of: ",
-        paste(valid_backends, collapse = ", "), ".",
-        call. = FALSE
+      cli::cli_abort(
+        "Invalid `wgpu_backend` ({.val {wgpu_backend}}). Must be one of: {.val {valid_backends}}."
       )
     }
   }
 
+  .check_scalar_chr(control_key, allow_empty = TRUE, allow_blank = TRUE)
+
   if (is.null(wordcraft_bin)) {
     wordcraft_bin <- rword_install_gui()
+  } else {
+    .check_scalar_chr(wordcraft_bin, allow_empty = FALSE, allow_blank = FALSE)
   }
 
   args <- c("--control", as.character(port))
   if (!is.null(path)) {
-    args <- c(args, normalizePath(path, winslash = "/", mustWork = FALSE))
+    .check_scalar_chr(path, allow_empty = FALSE, allow_blank = FALSE)
+    args <- c(args, as.character(fs::path_norm(path)))
   }
 
   env_arg <- NULL
@@ -347,7 +358,7 @@ rword_open <- function(path = NULL,
     list(
       process = proc,
       port = port,
-      control_key = as.character(control_key)[[1L]],
+      control_key = .scalar_chr(control_key, na_string = ""),
       path = path,
       binary = wordcraft_bin,
       wgpu_backend = wgpu_backend
@@ -365,7 +376,10 @@ rword_open <- function(path = NULL,
 #' @return Parsed R list returned by WordCraft.
 #' @export
 rword_cmd <- function(session, method, params = list()) {
-  stopifnot(inherits(session, "rword_session"))
+  if (!inherits(session, "rword_session")) {
+    cli::cli_abort("{.arg session} must be an {.cls rword_session} created by {.fn rword_open}.")
+  }
+  .check_scalar_chr(method, allow_empty = FALSE, allow_blank = FALSE)
   params_json <- jsonlite::toJSON(params, auto_unbox = TRUE)
   raw <- wordcraft_control_send(
     session$port,
@@ -489,10 +503,7 @@ rword_inspect <- function(session) {
     df <- as.data.frame(cols, stringsAsFactors = FALSE, check.names = FALSE)
   }
 
-  if (isTRUE(as_tibble)) {
-    if (!requireNamespace("tibble", quietly = TRUE)) {
-      stop("Package 'tibble' is required when `as_tibble = TRUE`.", call. = FALSE)
-    }
+  if (rlang::is_true(as_tibble)) {
     return(tibble::as_tibble(df, .name_repair = "unique"))
   }
 
@@ -507,7 +518,9 @@ rword_inspect <- function(session) {
 #' @return A `data.frame` (or `tibble` when `as_tibble = TRUE`).
 #' @export
 rword_pull_table <- function(session, as_tibble = FALSE, na_string = "") {
-  stopifnot(inherits(session, "rword_session"))
+  if (!inherits(session, "rword_session")) {
+    cli::cli_abort("{.arg session} must be an {.cls rword_session} created by {.fn rword_open}.")
+  }
   raw <- wordcraft_pull_table_json(session$port, session$control_key)
   parsed <- jsonlite::fromJSON(raw, simplifyVector = FALSE)
   .parse_pulled_table_payload(parsed, as_tibble = as_tibble, na_string = na_string)
@@ -523,16 +536,13 @@ rword_pull_table <- function(session, as_tibble = FALSE, na_string = "") {
 rword_export_pdf <- function(input_docx,
                              output_pdf = sub("\\.docx$", ".pdf", input_docx, ignore.case = TRUE),
                              profile = c("standard", "pdf-a", "pdf-ua")) {
-  stopifnot(is.character(input_docx), length(input_docx) == 1L, !is.na(input_docx), nzchar(input_docx))
-  if (!file.exists(input_docx)) {
-    stop("Input file does not exist: ", input_docx, call. = FALSE)
-  }
-  stopifnot(is.character(output_pdf), length(output_pdf) == 1L, !is.na(output_pdf), nzchar(output_pdf))
-  profile <- match.arg(profile)
+  norm_in <- .check_existing_file(input_docx)
+  .check_scalar_chr(output_pdf, allow_empty = FALSE, allow_blank = FALSE)
+  profile <- rlang::arg_match(profile)
 
   wordcraft_cli_export_pdf(
-    normalizePath(input_docx, winslash = "/", mustWork = TRUE),
-    normalizePath(output_pdf, winslash = "/", mustWork = FALSE),
+    as.character(fs::path_norm(norm_in)),
+    as.character(fs::path_norm(output_pdf)),
     profile
   )
   invisible(output_pdf)
@@ -545,7 +555,12 @@ rword_export_pdf <- function(input_docx,
 #' @return Parsed response from WordCraft.
 #' @export
 rword_save_live <- function(session, path = NULL) {
-  params <- if (is.null(path)) list() else list(path = normalizePath(path, winslash = "/", mustWork = FALSE))
+  if (!is.null(path)) {
+    .check_scalar_chr(path, allow_empty = FALSE, allow_blank = FALSE)
+    params <- list(path = as.character(fs::path_norm(path)))
+  } else {
+    params <- list()
+  }
   rword_cmd(session, "save_document", params)
 }
 
@@ -555,7 +570,9 @@ rword_save_live <- function(session, path = NULL) {
 #' @return Invisibly returns `TRUE`.
 #' @export
 rword_close <- function(session) {
-  stopifnot(inherits(session, "rword_session"))
+  if (!inherits(session, "rword_session")) {
+    cli::cli_abort("{.arg session} must be an {.cls rword_session} created by {.fn rword_open}.")
+  }
   if (session$process$is_alive()) {
     session$process$kill()
   }

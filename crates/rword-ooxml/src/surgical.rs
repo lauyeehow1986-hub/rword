@@ -1552,8 +1552,7 @@ pub fn sanitize_package_full(
         .ok_or_else(|| OoxmlError::MissingPart("word/document.xml".to_string()))?;
 
     let mut report = SanitizeReport::default();
-    let cleaned_doc =
-        sanitize_xml_part(&doc_xml, opts, &active_regexes, replacement, &mut report)?;
+    let cleaned_doc = sanitize_xml_part(&doc_xml, opts, &active_regexes, replacement, &mut report)?;
     pkg.set_utf8("word/document.xml", cleaned_doc);
 
     let extra_parts: Vec<String> = pkg
@@ -1564,8 +1563,7 @@ pub fn sanitize_package_full(
         .collect();
     for part in extra_parts {
         if let Some(xml) = pkg.get_utf8(&part) {
-            let cleaned =
-                sanitize_xml_part(&xml, opts, &active_regexes, replacement, &mut report)?;
+            let cleaned = sanitize_xml_part(&xml, opts, &active_regexes, replacement, &mut report)?;
             pkg.set_utf8(part, cleaned);
         }
     }
@@ -2304,8 +2302,8 @@ mod tests {
             redact_text_pii: true,
             ..SanitizeOptions::default()
         };
-        let report =
-            sanitize_package_full(&mut pkg, opts, Some(r"PAT-\d{6}"), "[REDACTED]").expect("redact");
+        let report = sanitize_package_full(&mut pkg, opts, Some(r"PAT-\d{6}"), "[REDACTED]")
+            .expect("redact");
         assert_eq!(report.text_redactions, 6);
         assert!(report.total_removed >= 6);
 
