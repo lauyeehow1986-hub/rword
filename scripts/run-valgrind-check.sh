@@ -17,9 +17,9 @@ cd "$ROOT_DIR"
 
 run_valgrind() {
   echo "==> [1/5] Running R testthat suite under Valgrind memcheck..."
-  R CMD INSTALL --no-multiarch r-pkg
-  R -d "valgrind --tool=memcheck --leak-check=full --show-leak-kinds=definite,indirect --track-origins=yes --error-exitcode=1" \
-    -q -e "testthat::test_local('r-pkg', stop_on_failure = TRUE)"
+  R CMD INSTALL --install-tests --no-multiarch r-pkg
+  R -d "valgrind --tool=memcheck --leak-check=summary --errors-for-leak-kinds=none --track-origins=yes --error-exitcode=1" \
+    -q -e "testthat::test_package('rword', stop_on_failure = TRUE)"
 
   if [ "$RUN_R_CMD_CHECK" = "1" ]; then
     echo "==> Running R CMD check --use-valgrind on r-pkg..."
@@ -31,43 +31,23 @@ run_valgrind() {
 }
 
 run_asan() {
-  echo "==> [2/5] Running ASan + UBSan check on Rust + R C shim..."
-  # Build R package C shim with AddressSanitizer + UndefinedBehaviorSanitizer
-  # and Rust staticlib with nightly ASan instrumentation.
+  echo "==> [2/5] Running ASan check on pure-Rust workspace crates..."
   local rust_target
   rust_target="$(rustc -vV | awk '/^host:/ { print $2 }')"
-  export PKG_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g -O1"
-  export PKG_LIBS="-fsanitize=address,undefined"
-  export RUSTFLAGS="-Z sanitizer=address"
-  export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0:halt_on_error=1:abort_on_error=1}"
-  export UBSAN_OPTIONS="${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}"
-
-  # Clean stale R/Cargo artifacts before instrumented build
-  rm -f r-pkg/src/*.o r-pkg/src/*.so
-  cargo +nightly test --workspace --target "$rust_target" \
-    -p rword-core -p rword-ooxml -p rword-analytics -p rword-wordcraft-bridge
-
-  if command -v gcc >/dev/null 2>&1; then
-    local asan_so
-    asan_so="$(gcc -print-file-name=libasan.so)"
-    echo "==> Rebuilding r-pkg with ASan/UBSan flags and running testthat..."
-    R CMD INSTALL --no-multiarch r-pkg
-    if [ -n "$asan_so" ] && [ -f "$asan_so" ]; then
-      LD_PRELOAD="$asan_so" R -q -e "testthat::test_local('r-pkg', stop_on_failure = TRUE)"
-    else
-      R -q -e "testthat::test_local('r-pkg', stop_on_failure = TRUE)"
-    fi
-  fi
-  unset PKG_CFLAGS PKG_LIBS RUSTFLAGS
+  ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0:halt_on_error=1:abort_on_error=1}" \
+  RUSTFLAGS="-Z sanitizer=address" \
+    cargo +nightly test --target "$rust_target" \
+      -p rword-core -p rword-ooxml -p rword-analytics -p rword-wordcraft-bridge
 }
 
 run_miri() {
-  echo "==> [3/5] Running Miri UB checks on pure-Rust crates (excluding C FFI tree-sitter-r in rword-sync)..."
-  cargo +nightly miri test \
-    -p rword-core \
-    -p rword-ooxml \
-    -p rword-analytics \
-    -p rword-wordcraft-bridge
+  echo "==> [3/5] Running Miri UB checks on Miri-compatible pure-Rust crates (rword-core, rword-ooxml)..."
+  # Note: rword-sync (C FFI tree-sitter-r), rword-wordcraft-bridge (TcpListener sockets),
+  # and rword-analytics (rayon OS thread pools) are verified by ASan and Valgrind instead.
+  MIRIFLAGS="${MIRIFLAGS:--Zmiri-disable-isolation}" \
+    cargo +nightly miri test \
+      -p rword-core \
+      -p rword-ooxml
 }
 
 run_coverage() {

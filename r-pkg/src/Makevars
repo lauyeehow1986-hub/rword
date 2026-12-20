@@ -11,6 +11,12 @@ C_clean: $(SHLIB)
 	rm -Rf $(TARGET_DIR) ./rust/vendor ./rust/crates ./rust/vendored ./rust/vendor-config.toml $(CURDIR)/.cargo
 
 $(STATLIB):
+	if [ "$$(uname -s)" = "Darwin" ] && [ -z "$${MACOSX_DEPLOYMENT_TARGET:-}" ]; then \
+		case "$$(uname -m)" in \
+			arm64|aarch64) export MACOSX_DEPLOYMENT_TARGET="11.0" ;; \
+			*) export MACOSX_DEPLOYMENT_TARGET="10.13" ;; \
+		esac; \
+	fi; \
 	if [ -f ./rust/vendor.tar.xz ]; then \
 		if [ ! -f ./rust/vendored/Cargo.toml ]; then \
 			tar -xf ./rust/vendor.tar.xz -C ./rust; \

@@ -82,7 +82,7 @@ Measured with `bench::mark()` across a synthetic ~500-page `.docx` (6,051 paragr
 
 ## v0.5.0 DuckDB, Zero-Copy `nanoarrow` & Streaming Mail Merge Benchmarks
 
-Reproducible benchmark script: [`benchmarks/bench-duckdb-v5.R`](benchmarks/bench-duckdb-v5.R) (measured on Windows 11 x64, R 4.5.2).
+Reproducible benchmark script: [`r-pkg/benchmarks/bench-duckdb-v5.R`](https://github.com/lauyeehow1986-hub/rword/blob/main/r-pkg/benchmarks/bench-duckdb-v5.R) (measured on Windows 11 x64, R 4.5.2).
 
 ### Suite A — `rword_corpus_db()` Zero-Copy `nanoarrow` + DuckDB (1,000 `.docx` files, 3 iterations)
 
