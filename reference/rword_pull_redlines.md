@@ -1,9 +1,9 @@
 # Extract Track Changes (`<w:ins>`, `<w:del>`, formatting revisions) and comments
 
-When `format = "data.frame"` (default), returns a structured
-`data.frame` of revisions and threaded margin comments. When
-`format = "patch"`, generates a unified diff patch targeting a
-`.qmd`/`.Rmd`/`.R` `source_path` (or `source_qmd`).
+When `format = "data.frame"` (default), returns a structured `tibble` of
+revisions and threaded margin comments. When `format = "patch"`,
+generates a unified diff patch targeting a `.qmd`/`.Rmd`/`.R`
+`source_path` (or `source_qmd`).
 
 ## Usage
 
@@ -36,6 +36,6 @@ rword_pull_redlines(
 
 ## Value
 
-A `data.frame` of redline/comment events (when `format = "data.frame"`)
-or a parsed `RedlinePatch` list with `source_path`, `unified_diff`,
+A `tibble` of redline/comment events (when `format = "data.frame"`) or a
+parsed `RedlinePatch` list with `source_path`, `unified_diff`,
 `hunks_applied`, and `unresolved_notes` (when `format = "patch"`).

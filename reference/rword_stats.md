@@ -12,9 +12,9 @@ rword_stats(doc)
 
 - doc:
 
-  An `rword_doc` object.
+  An `rword_doc` (`RwordDoc`) object.
 
 ## Value
 
-Named list with `paragraphs`, `tables`, `bindings`, `words`, and
+A one-row `tibble` with `paragraphs`, `tables`, `bindings`, `words`, and
 `pages`.

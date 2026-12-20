@@ -80,5 +80,11 @@ rword_watch(
 
 ## Value
 
-An `rword_watcher` environment handle; stop it with
+An `rword_watcher` reference-semantic environment handle; stop it with
 [`rword_stop_watch()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_stop_watch.md).
+
+## Details
+
+Note: Unlike copy-on-modify `rword_doc` (`RwordDoc`) values, an
+`rword_watcher` is an explicit reference-semantic handle to a running
+background `later` event loop and native filesystem watcher.

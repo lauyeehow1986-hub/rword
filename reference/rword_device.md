@@ -2,7 +2,7 @@
 
 Opens an SVG (`svglite`) or PNG (`ragg` / `grDevices`) graphics device
 bound to `doc`. Draw base R or grid graphics onto the device, then close
-and embed into `doc` with
+and embed into a new `rword_doc` with
 [`rword_dev_off()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_dev_off.md).
 
 ## Usage
@@ -25,7 +25,7 @@ rword_device(
 
 - doc:
 
-  An `RwordDoc` object.
+  An `rword_doc` (`RwordDoc`) object.
 
 - binding_id:
 

@@ -1,7 +1,7 @@
-# Close an `rword_device` and embed its rendered figure into the bound `RwordDoc`
+# Close an `rword_device` and embed its rendered figure into a new `rword_doc`
 
-Close an `rword_device` and embed its rendered figure into the bound
-`RwordDoc`
+Close an `rword_device` and embed its rendered figure into a new
+`rword_doc`
 
 ## Usage
 
@@ -18,4 +18,5 @@ rword_dev_off(dev)
 
 ## Value
 
-Invisibly returns the bound `RwordDoc` object.
+Invisibly returns the updated copy-on-modify `rword_doc` (`RwordDoc`)
+object.

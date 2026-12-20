@@ -12,12 +12,12 @@ rword_save(doc, path)
 
 - doc:
 
-  An `rword_doc` object.
+  An `rword_doc` (`RwordDoc`) object.
 
 - path:
 
-  Output `.docx` file path.
+  Output `.docx` file path (parent directory must exist).
 
 ## Value
 
-Invisibly returns `path`.
+Invisibly returns normalized `fs_path`.

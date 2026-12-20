@@ -11,7 +11,7 @@ Positron, and R console sessions completely non-blocking and main-thread safe.">
 
     <a class="navbar-brand me-2" href="../index.html">rword</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -82,7 +82,13 @@ process environment (defaults to <code>getOption("rword.wgpu_backend", NULL)</co
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An S3 <code>rword_session</code> object wrapping the live <code><a href="http://processx.r-lib.org/reference/process.html" class="external-link">processx::process</a></code>.</p>
+    <p>An S3 <code>rword_session</code> reference handle wrapping the live <code><a href="http://processx.r-lib.org/reference/process.html" class="external-link">processx::process</a></code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>Note: Unlike copy-on-modify <code>rword_doc</code> (<code>RwordDoc</code>) values, an
+<code>rword_session</code> is an explicit reference-semantic handle to a live external
+out-of-process OS process.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

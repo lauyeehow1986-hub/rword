@@ -1,6 +1,6 @@
-# Append a heading paragraph
+# Append a heading paragraph (copy-on-modify)
 
-Append a heading paragraph
+Append a heading paragraph (copy-on-modify)
 
 ## Usage
 
@@ -12,16 +12,16 @@ rword_add_heading(doc, text, level = 1L)
 
 - doc:
 
-  An `rword_doc` object.
+  An `rword_doc` (`RwordDoc`) object.
 
 - text:
 
-  Heading text.
+  Heading text (`NA` or empty values are coerced to `""`).
 
 - level:
 
-  Integer heading level from 1 to 9.
+  Integer heading level from `1L` to `9L`.
 
 ## Value
 
-Invisibly returns `doc` for pipe chaining (`|>`).
+A new `rword_doc` (`RwordDoc`) object with the heading appended.

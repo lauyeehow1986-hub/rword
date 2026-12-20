@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rword</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,7 +46,7 @@
           <code><a href="rword_new.html">rword_new()</a></code>
 
         </dt>
-        <dd>Create a new empty Word document (headless Rust engine)</dd>
+        <dd>Create a new empty Word document (copy-on-modify Rust engine)</dd>
 
         <dt>
 
@@ -74,25 +74,25 @@
           <code><a href="rword_add_heading.html">rword_add_heading()</a></code>
 
         </dt>
-        <dd>Append a heading paragraph</dd>
+        <dd>Append a heading paragraph (copy-on-modify)</dd>
 
         <dt>
 
           <code><a href="rword_add_paragraph.html">rword_add_paragraph()</a></code>
 
         </dt>
-        <dd>Append a styled paragraph</dd>
+        <dd>Append a styled paragraph (copy-on-modify)</dd>
 
         <dt>
 
           <code><a href="rword_mail_merge.html">rword_mail_merge()</a></code>
 
         </dt>
-        <dd>Perform a surgical <code>&lt;w:sdt&gt;</code> mail merge across rows of a <code>data.frame</code></dd>
+        <dd>Perform a surgical <code>&lt;w:sdt&gt;</code> mail merge (including out-of-core DuckDB streaming)</dd>
 
         <dt>
 
-          <code><a href="print.rword_doc.html">print(<i>&lt;rword_doc&gt;</i>)</a></code>
+          <code><a href="print.rword_doc.html">print(<i>&lt;rword_doc&gt;</i>)</a></code> <code><a href="print.rword_doc.html">print(<i>&lt;RwordDoc&gt;</i>)</a></code>
 
         </dt>
         <dd>Print a concise summary of an <code>rword_doc</code> object</dd>
@@ -125,14 +125,14 @@
           <code><a href="rword_add_table.html">rword_add_table()</a></code>
 
         </dt>
-        <dd>Append a tabular R object as a native Word table</dd>
+        <dd>Append a tabular R object as a native Word table (copy-on-modify S3 generic)</dd>
 
         <dt>
 
           <code><a href="rword_add_bound_table.html">rword_add_bound_table()</a></code>
 
         </dt>
-        <dd>Append a live-linked tabular R object wrapped in <code>&lt;w:sdt&gt;</code></dd>
+        <dd>Append a live-linked tabular R object wrapped in <code>&lt;w:sdt&gt;</code> (copy-on-modify S3 generic)</dd>
 
         <dt>
 
@@ -171,7 +171,7 @@
       </dl></div><div class="section level2">
       <h2 id="track-changes-diffing-corpus-analytics">Track Changes, Diffing &amp; Corpus Analytics<a class="anchor" aria-label="anchor" href="#track-changes-diffing-corpus-analytics"></a></h2>
 
-      <div class="section-desc"><p>Generate native redlined diffs, pull Track Changes/comments, and scan .docx corpora in parallel.</p></div>
+      <div class="section-desc"><p>Generate native redlined diffs, pull Track Changes/comments, scan .docx corpora in parallel, and load corpora into DuckDB.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -198,6 +198,13 @@
 
         </dt>
         <dd>Scan a batch of <code>.docx</code> files in parallel using Rust <code>rayon</code> + <code>regex</code></dd>
+
+        <dt>
+
+          <code><a href="rword_corpus_db.html">rword_corpus_db()</a></code>
+
+        </dt>
+        <dd>Scan a <code>.docx</code> corpus in parallel (Rust <code>rayon</code>) and expose it in DuckDB</dd>
       </dl></div><div class="section level2">
       <h2 id="provenance-sealing-sanitization-preflight">Provenance Sealing, Sanitization &amp; Preflight<a class="anchor" aria-label="anchor" href="#provenance-sealing-sanitization-preflight"></a></h2>
 
@@ -264,7 +271,7 @@
           <code><a href="rword_dev_off.html">rword_dev_off()</a></code>
 
         </dt>
-        <dd>Close an <code>rword_device</code> and embed its rendered figure into the bound <code>RwordDoc</code></dd>
+        <dd>Close an <code>rword_device</code> and embed its rendered figure into a new <code>rword_doc</code></dd>
 
         <dt>
 

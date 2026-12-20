@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="index.html">rword</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,23 +61,27 @@
 </div>
 <!-- badges: start -->
 
-<p><code>rword</code> provides a pure-Rust, Microsoft Office-independent lossless <code>'OOXML'</code> (<code>.docx</code>) engine backed by <code>'ooxmlsdk'</code> and a persistent live JSON control-channel bridge to the native GPU-rendered <code>'WordCraft'</code> desktop word processor.</p>
+<p><code>rword</code> (<code>v0.5.0</code>) provides a pure-Rust, Microsoft Office-independent lossless <code>'OOXML'</code> (<code>.docx</code>) engine backed by <code>'ooxmlsdk'</code>, tidyverse copy-on-modify <code>Arc&lt;Document&gt;</code> handles, DuckDB/<code>dbplyr</code>/<code>duckplyr</code> SQL pushdown, zero-copy <code>nanoarrow</code> corpus ingestion, out-of-core streaming mail merge, and a persistent live JSON control-channel bridge to the native GPU-rendered <code>'WordCraft'</code> desktop word processor.</p>
 <div class="section level2">
 <h2 id="key-capabilities">Key Capabilities<a class="anchor" aria-label="anchor" href="#key-capabilities"></a>
 </h2>
 <ol style="list-style-type: decimal">
 <li>
-<strong>Surgical Live-Linked <code>&lt;w:sdt&gt;</code> Bindings (<code><a href="reference/rword_refresh.html">rword_refresh()</a></code>, <code><a href="reference/rword_refresh_table.html">rword_refresh_table()</a></code>, <code><a href="reference/rword_refresh_plot.html">rword_refresh_plot()</a></code>)</strong>: Updates statistical values, tables (<code>gt</code>, <code>flextable</code>, <code><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">knitr::kable</a></code>, <code>tibble</code>, <code>data.frame</code>), and high-DPI plots (<code>ragg</code>, <code>svglite</code>) inside tagged Word Content Controls without touching surrounding reviewer prose or Track Changes.</li>
+<strong>Copy-on-Modify <code>Arc&lt;Document&gt;</code> &amp; Tidyverse Verbs (<code>rword_add_*()</code>, <code>tidyselect</code>)</strong>: Immutable <code>Arc&lt;Document&gt;</code> handles (<code>Arc::make_mut()</code>) support safe pipeline branching, <code>tidyselect</code> column selection, <code>cli</code>/<code>rlang</code> diagnostics, and <code>tibble</code> outputs.</li>
 <li>
-<strong>Track Changes &amp; Word Diffing (<code><a href="reference/rword_diff.html">rword_diff()</a></code>, <code><a href="reference/rword_pull_redlines.html">rword_pull_redlines()</a></code>)</strong>: Generates Word-compatible <code>&lt;w:ins&gt;</code> / <code>&lt;w:del&gt;</code> comparison documents and pulls reviewer redlines and threaded comments back into tidy R data frames or <code>.qmd</code>/<code>.Rmd</code> source patches.</li>
+<strong>Surgical Live-Linked <code>&lt;w:sdt&gt;</code> Bindings (<code><a href="reference/rword_refresh.html">rword_refresh()</a></code>, <code><a href="reference/rword_refresh_table.html">rword_refresh_table()</a></code>, <code><a href="reference/rword_refresh_plot.html">rword_refresh_plot()</a></code>)</strong>: Updates statistical values, tables (<code>gt</code>, <code>flextable</code>, <code><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">knitr::kable</a></code>, <code>tibble</code>, <code>data.frame</code>, <code>tbl_lazy</code>, <code>duckplyr_df</code> with <code>max_rows</code> pushdown guards), and high-DPI plots (<code>ragg</code>, <code>svglite</code>) inside tagged Word Content Controls without touching surrounding reviewer prose or Track Changes.</li>
 <li>
-<strong>Parallel Corpus Analytics (<code><a href="reference/rword_scan_corpus.html">rword_scan_corpus()</a></code>)</strong>: Scans hundreds or thousands of <code>.docx</code> files concurrently via Rust <code>'rayon'</code>, returning columnar R <code>data.frame</code> / <code>tibble</code> summaries of redlines, tables, bindings, regex matches, and <code>'SHA-256'</code> file hashes.</li>
+<strong>Track Changes &amp; Word Diffing (<code><a href="reference/rword_diff.html">rword_diff()</a></code>, <code><a href="reference/rword_pull_redlines.html">rword_pull_redlines()</a></code>)</strong>: Generates Word-compatible <code>&lt;w:ins&gt;</code> / <code>&lt;w:del&gt;</code> comparison documents and pulls reviewer redlines and threaded comments back into tidy R tibbles or <code>.qmd</code>/<code>.Rmd</code> source patches.</li>
+<li>
+<strong>Parallel Corpus Analytics &amp; Zero-Copy DuckDB (<code><a href="reference/rword_scan_corpus.html">rword_scan_corpus()</a></code>, <code><a href="reference/rword_corpus_db.html">rword_corpus_db()</a></code>)</strong>: Scans hundreds or thousands of <code>.docx</code> files concurrently via Rust <code>'rayon'</code> and loads results zero-copy into DuckDB via <code><a href="https://arrow.apache.org/nanoarrow/latest/r/reference/as_nanoarrow_array_stream.html" class="external-link">nanoarrow::as_nanoarrow_array_stream()</a></code> + <code><a href="https://dbi.r-dbi.org/reference/dbWriteTableArrow.html" class="external-link">DBI::dbWriteTableArrow()</a></code>.</li>
+<li>
+<strong>Out-of-Core Streaming Mail Merge (<code><a href="reference/rword_mail_merge.html">rword_mail_merge()</a></code>)</strong>: Streams <code>tbl_lazy</code> and <code>DBIResult</code> datasets in bounded <code>batch_size</code> chunks via <code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">DBI::dbFetch()</a></code> to generate thousands of tailored <code>.docx</code>/<code>.pdf</code> deliverables with low R heap overhead.</li>
 <li>
 <strong>Tamper-Evident GxP Provenance &amp; Preflight (<code><a href="reference/rword_seal.html">rword_seal()</a></code>, <code><a href="reference/rword_verify_seal.html">rword_verify_seal()</a></code>, <code><a href="reference/rword_sanitize.html">rword_sanitize()</a></code>, <code><a href="reference/rword_preflight.html">rword_preflight()</a></code>)</strong>: Seals document XML, bound payloads, media assets, and R session hashes inside <code>customXml/rword-provenance.xml</code>, strips hidden PII/comments before external sharing, and flags non-portable proprietary fonts with open metric-compatible substitutes.</li>
 <li>
 <strong>Bidirectional Code &lt;-&gt; Word Sync (<code><a href="reference/rword_open.html">rword_open()</a></code>, <code><a href="reference/rword_watch.html">rword_watch()</a></code>, <code><a href="reference/rword_apply_reverse_patch.html">rword_apply_reverse_patch()</a></code>)</strong>: Connects to the live <code>'WordCraft'</code> sidecar via loopback TCP and patches <code><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">ggplot2::labs()</a></code> titles/axis labels and figure sizing back into your R script using <code>'tree-sitter-r'</code> AST edits while blocking overwrites of <code>computed_locked</code> statistics.</li>
 <li>
-<strong>100% Self-Contained Visual Preview &amp; Studio GUI (<code><a href="reference/rword_preview.html">rword_preview()</a></code>, <code><a href="reference/rword_gui.html">rword_gui()</a></code>)</strong>: Renders crisp standalone HTML5 document previews (<code><a href="https://rstudio.github.io/rstudioapi/reference/viewer.html" class="external-link">rstudioapi::viewer()</a></code> / browser) and an interactive Shiny <strong>rword Studio</strong> GUI (<code>&lt;w:sdt&gt;</code> live editing, authoring, redlines, GxP sealing, PII stripping, AST sync) with zero WordCraft or Microsoft Word required—while unlocking optional WordCraft GPU editing and PDF export whenever installed.</li>
+<strong>100% Self-Contained Visual Preview &amp; <code>rword Studio</code> 2.0 GUI (<code><a href="reference/rword_preview.html">rword_preview()</a></code>, <code><a href="reference/rword_gui.html">rword_gui()</a></code>)</strong>: Renders crisp standalone HTML5 document previews (<code><a href="https://rstudio.github.io/rstudioapi/reference/viewer.html" class="external-link">rstudioapi::viewer()</a></code> / browser) and an interactive Shiny <strong>rword Studio</strong> GUI (<code>&lt;w:sdt&gt;</code> live editing, Global Environment <code>ggplot</code> picker, Corpus DuckDB Explorer, authoring, redlines, GxP sealing, PII stripping, AST sync) with zero WordCraft or Microsoft Word required—while unlocking optional WordCraft GPU editing and PDF export whenever installed.</li>
 </ol>
 </div>
 <div class="section level2">
@@ -154,18 +158,18 @@
 </tr>
 <tr>
 <td>Surface</td>
-<td>RStudio Viewer pane, modal dialog, or web browser</td>
+<td>RStudio Viewer pane, modal dialog, or web browser (<code>rword Studio</code> 2.0)</td>
 <td>Native GPU-accelerated (<code>wgpu</code>) desktop window</td>
 </tr>
 <tr>
 <td>Live <code>&lt;w:sdt&gt;</code> Editing</td>
-<td>Interactive stat inputs, Chart Image Manager (upload/replace/remove), <code>Refresh Bindings</code>
+<td>Interactive stat inputs, Chart Image Manager + Global Env <code>ggplot</code> picker, <code>Refresh Bindings</code>
 </td>
 <td>Direct WYSIWYG canvas + loopback JSON control channel</td>
 </tr>
 <tr>
 <td>Authoring &amp; Redaction</td>
-<td>Append/Edit/Delete paragraphs, headings, bound stats, charts, body-text PII redaction</td>
+<td>Append/Edit/Delete paragraphs, headings, bound stats, charts, body-text PII redaction, Corpus DuckDB Explorer</td>
 <td>Full WYSIWYG word processor + Track Changes authoring</td>
 </tr>
 <tr>
@@ -191,6 +195,81 @@
 <div class="float">
 <img src="reference/figures/04-live-wordcraft-gui.png" alt="Optional WordCraft GPU sidecar and wordcraft-cli PDF render"><div class="figcaption">Optional WordCraft GPU sidecar and wordcraft-cli PDF render</div>
 </div>
+</div>
+</div>
+<div class="section level2">
+<h2 id="v050-duckdb-zero-copy-nanoarrow--streaming-mail-merge-benchmarks">v0.5.0 DuckDB, Zero-Copy <code>nanoarrow</code> &amp; Streaming Mail Merge Benchmarks<a class="anchor" aria-label="anchor" href="#v050-duckdb-zero-copy-nanoarrow--streaming-mail-merge-benchmarks"></a>
+</h2>
+<p>Reproducible benchmark script: <a href="benchmarks/bench-duckdb-v5.R"><code>benchmarks/bench-duckdb-v5.R</code></a> (measured on Windows 11 x64, R 4.5.2).</p>
+<div class="section level3">
+<h3 id="suite-a--rword_corpus_db-zero-copy-nanoarrow--duckdb-1000-docx-files-3-iterations">Suite A — <code>rword_corpus_db()</code> Zero-Copy <code>nanoarrow</code> + DuckDB (1,000 <code>.docx</code> files, 3 iterations)<a class="anchor" aria-label="anchor" href="#suite-a--rword_corpus_db-zero-copy-nanoarrow--duckdb-1000-docx-files-3-iterations"></a>
+</h3>
+<table class="table">
+<colgroup>
+<col width="15%">
+<col width="21%">
+<col width="21%">
+<col width="21%">
+<col width="21%">
+</colgroup>
+<thead><tr>
+<th>Benchmark</th>
+<th align="right">Median (ms)</th>
+<th align="right">Ops/sec</th>
+<th align="right">Memory Alloc (KB)</th>
+<th align="right">Speedup vs <code>dbWriteTable</code>
+</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>rword_corpus_db_arrow_mem</code></td>
+<td align="right"><code>1411.50</code></td>
+<td align="right"><code>0.70</code></td>
+<td align="right"><code>2213.5</code></td>
+<td align="right"><code>0.91x</code></td>
+</tr>
+<tr>
+<td><code>rword_corpus_db_arrow_persist</code></td>
+<td align="right"><code>1604.82</code></td>
+<td align="right"><code>0.63</code></td>
+<td align="right"><code>2287.8</code></td>
+<td align="right"><code>0.80x</code></td>
+</tr>
+<tr>
+<td><code>baseline_scan_dbWriteTable</code></td>
+<td align="right"><code>1288.89</code></td>
+<td align="right"><code>0.77</code></td>
+<td align="right"><code>2103.3</code></td>
+<td align="right"><code>1.00x (baseline)</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="suite-b--out-of-core-streaming-rword_mail_merge-10000-rows-batch_size--500-1-iteration">Suite B — Out-of-Core Streaming <code>rword_mail_merge()</code> (10,000 Rows, <code>batch_size = 500</code>, 1 iteration)<a class="anchor" aria-label="anchor" href="#suite-b--out-of-core-streaming-rword_mail_merge-10000-rows-batch_size--500-1-iteration"></a>
+</h3>
+<table class="table">
+<thead><tr>
+<th>Benchmark</th>
+<th align="right">Median (ms)</th>
+<th align="right">Rows/sec</th>
+<th align="right">R Heap Alloc (MB)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>streaming_tbl_lazy</code></td>
+<td align="right"><code>88790.59</code></td>
+<td align="right"><code>112.6</code></td>
+<td align="right"><code>3.90</code></td>
+</tr>
+<tr>
+<td><code>eager_data_frame</code></td>
+<td align="right"><code>86228.50</code></td>
+<td align="right"><code>116.0</code></td>
+<td align="right"><code>1.53</code></td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 <div class="section level2">

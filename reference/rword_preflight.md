@@ -21,4 +21,4 @@ rword_preflight(path)
 ## Value
 
 An S3 `rword_preflight` object (named list with `ok`, counters, and
-`issues` `data.frame`).
+`issues` `tibble`).

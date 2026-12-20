@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rword</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -32,6 +32,23 @@
       <small>Source: <a href="https://github.com/lauyeehow1986-hub/rword/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.0" id="rword-050">rword 0.5.0<a class="anchor" aria-label="anchor" href="#rword-050"></a></h2>
+<ul><li>
+<strong>Copy-on-Modify <code>Arc&lt;Document&gt;</code> Semantics</strong>: <code>RwordDoc</code> in <code>r-pkg/src/rust</code> now stores <code>Arc&lt;Document&gt;</code> + <code>Option&lt;Arc&lt;OpcPackage&gt;&gt;</code> and mutates via <code>Arc::make_mut()</code>, so every <code>rword_add_*()</code> builder returns an independent document handle while leaving prior handles untouched for safe pipeline branching.</li>
+<li>
+<strong>Tidyverse API Standardization</strong>: Migrated exported R functions to structured <code>cli::cli_abort(..., call = rlang::caller_env())</code> errors, <code><a href="https://rlang.r-lib.org/reference/arg_match.html" class="external-link">rlang::arg_match()</a></code>, <code><a href="https://rlang.r-lib.org/reference/is_installed.html" class="external-link">rlang::check_installed()</a></code>, <code><a href="https://tidyselect.r-lib.org/reference/eval_select.html" class="external-link">tidyselect::eval_select()</a></code> column selection (<code>cols</code>), <code>fs</code> path handling, <code>withr</code> resource cleanup, and <code><a href="https://tibble.tidyverse.org/reference/as_tibble.html" class="external-link">tibble::as_tibble()</a></code> tabular return values.</li>
+<li>
+<strong>DuckDB, <code>dbplyr</code> &amp; <code>duckplyr</code> SQL Pushdown</strong>: Added S3 methods <code>rword_add_table.tbl_lazy</code>, <code>rword_add_table.duckplyr_df</code>, <code>rword_add_bound_table.tbl_lazy</code>, and <code>rword_add_bound_table.duckplyr_df</code> (plus <code><a href="../reference/rword_refresh_table.html">rword_refresh_table()</a></code> support) with SQL <code>LIMIT</code> (<code>max_rows + 1L</code>) pushdown and informative truncation warnings.</li>
+<li>
+<strong>Zero-Copy <code>nanoarrow</code> Corpus Analytics (<code><a href="../reference/rword_corpus_db.html">rword_corpus_db()</a></code>)</strong>: Added <code><a href="../reference/rword_corpus_db.html">rword_corpus_db()</a></code> to run parallel Rust <code>rayon</code> corpus scans and load results into DuckDB via <code><a href="https://arrow.apache.org/nanoarrow/latest/r/reference/as_nanoarrow_array_stream.html" class="external-link">nanoarrow::as_nanoarrow_array_stream()</a></code> + <code><a href="https://dbi.r-dbi.org/reference/dbWriteTableArrow.html" class="external-link">DBI::dbWriteTableArrow()</a></code> (with clean <code><a href="https://dbi.r-dbi.org/reference/dbWriteTable.html" class="external-link">DBI::dbWriteTable()</a></code> and <code><a href="https://r.duckdb.org/reference/duckdb_register.html" class="external-link">duckdb::duckdb_register()</a></code> fallbacks and optional persistent <code>.duckdb</code> storage).</li>
+<li>
+<strong>Out-of-Core Streaming Mail Merge (<code><a href="../reference/rword_mail_merge.html">rword_mail_merge()</a></code>)</strong>: Upgraded <code><a href="../reference/rword_mail_merge.html">rword_mail_merge()</a></code> to stream <code>tbl_lazy</code> and <code>DBIResult</code> inputs out-of-core in <code>batch_size</code> chunks via <code><a href="https://dbi.r-dbi.org/reference/dbSendQuery.html" class="external-link">DBI::dbSendQuery()</a></code> + <code><a href="https://dbi.r-dbi.org/reference/dbFetch.html" class="external-link">DBI::dbFetch()</a></code>, alongside <code>duckplyr_df</code> and <code>tidyselect</code> <code>cols</code> projection.</li>
+<li>
+<strong><code>rword Studio</code> 2.0 (<code><a href="../reference/rword_gui.html">rword_gui()</a></code>)</strong>: Added a Global Environment <code>ggplot</code> picker in the Chart Image Manager, an optional Corpus DuckDB Explorer panel when <code>duckdb</code> is installed, and copy-on-modify authoring callbacks.</li>
+<li>
+<strong>Vignette &amp; Rust MSRV <code>1.88.0</code> CI</strong>: Added the new <code>tidyverse-duckdb-workflows</code> vignette and a dedicated Rust MSRV <code>1.88.0</code> verification lane in GitHub Actions CI.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.4.0" id="rword-040">rword 0.4.0<a class="anchor" aria-label="anchor" href="#rword-040"></a></h2>
 <p>Initial CRAN release of <code>rword</code>, a pure-Rust, Microsoft Office-independent Office Open XML (<code>.docx</code>) engine, surgical statistical binding framework, and live <code>WordCraft</code> bridge.</p>

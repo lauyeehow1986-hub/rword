@@ -17,4 +17,5 @@ rword_index_script(script_path)
 
 ## Value
 
-Parsed SourceMap list containing `file_sha256` and `entries` data frame.
+Parsed SourceMap list containing `file_sha256` and an `entries`
+`tibble`.

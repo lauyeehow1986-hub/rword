@@ -45,5 +45,11 @@ rword_open(
 
 ## Value
 
-An S3 `rword_session` object wrapping the live
+An S3 `rword_session` reference handle wrapping the live
 [`processx::process`](http://processx.r-lib.org/reference/process.md).
+
+## Details
+
+Note: Unlike copy-on-modify `rword_doc` (`RwordDoc`) values, an
+`rword_session` is an explicit reference-semantic handle to a live
+external out-of-process OS process.

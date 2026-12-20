@@ -1,10 +1,13 @@
-# Perform a surgical `<w:sdt>` mail merge across rows of a `data.frame`
+# Perform a surgical `<w:sdt>` mail merge (including out-of-core DuckDB streaming)
 
-For each row of `data_df`, clones `template_docx`, surgically refreshes
-`<w:sdt>` bindings matching column names via
+For each row of `data_df` (or `data`), clones `template_docx`,
+surgically refreshes `<w:sdt>` bindings matching selected column names
+via
 [`rword_refresh()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_refresh.md),
 and optionally exports each merged `.docx` to `.pdf` using
-`wordcraft-cli`.
+`wordcraft-cli`. For `tbl_lazy` (`dbplyr`/DuckDB) and `DBIResult`
+inputs, rows are streamed out-of-core in chunks via
+[`DBI::dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html).
 
 ## Usage
 
@@ -16,7 +19,10 @@ rword_mail_merge(
   format = c("docx", "pdf"),
   filename_col = NULL,
   prefix = "merged_",
-  na_string = ""
+  na_string = "",
+  cols = tidyselect::everything(),
+  batch_size = 500L,
+  data = NULL
 )
 ```
 
@@ -28,7 +34,8 @@ rword_mail_merge(
 
 - data_df:
 
-  A `data.frame` whose columns correspond to `<w:sdt>` binding IDs.
+  A `data.frame`, `tibble`, `duckplyr_df`, `tbl_lazy`, or `DBIResult`
+  whose selected columns correspond to `<w:sdt>` binding IDs.
 
 - output_dir:
 
@@ -40,9 +47,8 @@ rword_mail_merge(
 
 - filename_col:
 
-  Optional column name in `data_df` used to derive per-row output
-  filenames (sanitized against `[^A-Za-z0-9._-]`, falling back to
-  `prefix` + row index).
+  Optional column name supplying per-row output filenames (sanitized
+  against `[^A-Za-z0-9._-]`, falling back to `prefix` + row index).
 
 - prefix:
 
@@ -53,7 +59,21 @@ rword_mail_merge(
 
   String used to replace `NA` cells (default `""`).
 
+- cols:
+
+  `<tidy-select>` Columns mapped to `<w:sdt>` binding IDs. Defaults to
+  `everything()`.
+
+- batch_size:
+
+  Positive integer number of rows fetched per DuckDB/DBI batch when
+  streaming out-of-core (default `500L`).
+
+- data:
+
+  Optional alias for `data_df` used when `data_df` is omitted.
+
 ## Value
 
-A `data.frame` with columns `row`, `docx_path`, `output_path`, and
+A `tibble` with columns `row`, `docx_path`, `output_path`, and
 `matched_bindings`.

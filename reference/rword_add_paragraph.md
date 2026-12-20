@@ -1,6 +1,6 @@
-# Append a styled paragraph
+# Append a styled paragraph (copy-on-modify)
 
-Append a styled paragraph
+Append a styled paragraph (copy-on-modify)
 
 ## Usage
 
@@ -12,20 +12,20 @@ rword_add_paragraph(doc, text, bold = FALSE, italic = FALSE)
 
 - doc:
 
-  An `rword_doc` object.
+  An `rword_doc` (`RwordDoc`) object.
 
 - text:
 
-  Paragraph text.
+  Paragraph text (`NA` or empty values are coerced to `""`).
 
 - bold:
 
-  Logical; bold run styling.
+  Logical scalar; bold run styling.
 
 - italic:
 
-  Logical; italic run styling.
+  Logical scalar; italic run styling.
 
 ## Value
 
-Invisibly returns `doc` for pipe chaining (`|>`).
+A new `rword_doc` (`RwordDoc`) object with the paragraph appended.

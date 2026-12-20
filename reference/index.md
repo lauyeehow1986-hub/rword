@@ -6,7 +6,7 @@ Create, read, inspect, mail-merge, and write lossless OOXML (.docx)
 documents.
 
 - [`rword_new()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_new.md)
-  : Create a new empty Word document (headless Rust engine)
+  : Create a new empty Word document (copy-on-modify Rust engine)
 
 - [`rword_read_docx()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_read_docx.md)
   :
@@ -23,17 +23,19 @@ documents.
   count
 
 - [`rword_add_heading()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_add_heading.md)
-  : Append a heading paragraph
+  : Append a heading paragraph (copy-on-modify)
 
 - [`rword_add_paragraph()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_add_paragraph.md)
-  : Append a styled paragraph
+  : Append a styled paragraph (copy-on-modify)
 
 - [`rword_mail_merge()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_mail_merge.md)
   :
 
-  Perform a surgical `<w:sdt>` mail merge across rows of a `data.frame`
+  Perform a surgical `<w:sdt>` mail merge (including out-of-core DuckDB
+  streaming)
 
 - [`print(`*`<rword_doc>`*`)`](https://lauyeehow1986-hub.github.io/rword/reference/print.rword_doc.md)
+  [`print(`*`<RwordDoc>`*`)`](https://lauyeehow1986-hub.github.io/rword/reference/print.rword_doc.md)
   :
 
   Print a concise summary of an `rword_doc` object
@@ -55,12 +57,14 @@ Controls.
   Control)
 
 - [`rword_add_table()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_add_table.md)
-  : Append a tabular R object as a native Word table
+  : Append a tabular R object as a native Word table (copy-on-modify S3
+  generic)
 
 - [`rword_add_bound_table()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_add_bound_table.md)
   :
 
   Append a live-linked tabular R object wrapped in `<w:sdt>`
+  (copy-on-modify S3 generic)
 
 - [`rword_add_plot()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_add_plot.md)
   :
@@ -93,8 +97,8 @@ Controls.
 
 ## Track Changes, Diffing & Corpus Analytics
 
-Generate native redlined diffs, pull Track Changes/comments, and scan
-.docx corpora in parallel.
+Generate native redlined diffs, pull Track Changes/comments, scan .docx
+corpora in parallel, and load corpora into DuckDB.
 
 - [`rword_diff()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_diff.md)
   :
@@ -111,6 +115,12 @@ Generate native redlined diffs, pull Track Changes/comments, and scan
   :
 
   Scan a batch of `.docx` files in parallel using Rust `rayon` + `regex`
+
+- [`rword_corpus_db()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_corpus_db.md)
+  :
+
+  Scan a `.docx` corpus in parallel (Rust `rayon`) and expose it in
+  DuckDB
 
 ## Provenance Sealing, Sanitization & Preflight
 
@@ -157,8 +167,8 @@ and Quarto.
 - [`rword_dev_off()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_dev_off.md)
   :
 
-  Close an `rword_device` and embed its rendered figure into the bound
-  `RwordDoc`
+  Close an `rword_device` and embed its rendered figure into a new
+  `rword_doc`
 
 - [`rword_with_device()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_with_device.md)
   :

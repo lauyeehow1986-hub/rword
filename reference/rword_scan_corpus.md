@@ -5,7 +5,7 @@ Scan a batch of `.docx` files in parallel using Rust `rayon` + `regex`
 ## Usage
 
 ``` r
-rword_scan_corpus(paths, pattern = "", details = FALSE, as_tibble = FALSE)
+rword_scan_corpus(paths, pattern = "", details = FALSE, as_tibble = TRUE)
 ```
 
 ## Arguments
@@ -26,11 +26,11 @@ rword_scan_corpus(paths, pattern = "", details = FALSE, as_tibble = FALSE)
 
 - as_tibble:
 
-  Logical; if `TRUE` and the `tibble` package is installed, converts
-  returned `data.frame`s to `tbl_df` tibbles.
+  Logical; if `TRUE` (default), converts returned `data.frame`s to
+  `tbl_df` tibbles.
 
 ## Value
 
-A `data.frame` (or tibble) of per-document counts and SHA-256 digests
-when `details = FALSE`, or a named `CorpusScanBundle` list when
-`details = TRUE`.
+A `tibble` (or `data.frame` when `as_tibble = FALSE`) of per-document
+counts and SHA-256 digests when `details = FALSE`, or a named
+`CorpusScanBundle` list when `details = TRUE`.

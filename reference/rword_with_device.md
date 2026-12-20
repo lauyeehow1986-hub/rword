@@ -2,9 +2,10 @@
 
 Opens an
 [`rword_device()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_device.md),
-guarantees closure and embedding via
+guarantees closure via
 [`on.exit()`](https://rdrr.io/r/base/on.exit.html), evaluates `expr`,
-and returns `doc` invisibly for pipe chaining.
+and returns the new copy-on-modify `rword_doc` invisibly for pipe
+chaining.
 
 ## Usage
 
@@ -27,7 +28,7 @@ rword_with_device(
 
 - doc:
 
-  An `RwordDoc` object.
+  An `rword_doc` (`RwordDoc`) object.
 
 - binding_id:
 
@@ -68,4 +69,5 @@ rword_with_device(
 
 ## Value
 
-Invisibly returns `doc` for pipe chaining (`|>`).
+Invisibly returns the updated copy-on-modify `rword_doc` (`RwordDoc`)
+object.

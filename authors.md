@@ -10,12 +10,12 @@ Source:
 [`DESCRIPTION`](https://github.com/lauyeehow1986-hub/rword/blob/HEAD/DESCRIPTION)
 
 Lau Y (2026). *rword: Bidirectional Rust Word Processor and Surgical
-Document Engine*. R package version 0.4.0,
+Document Engine*. R package version 0.5.0,
 <https://lauyeehow1986-hub.github.io/rword/>.
 
 @Manual{, title = {rword: Bidirectional Rust Word Processor and Surgical
 Document Engine}, author = {Yee How Lau}, year = {2026}, note = {R
-package version 0.4.0}, url =
+package version 0.5.0}, url =
 {https://lauyeehow1986-hub.github.io/rword/}, }
 
 ## Additional details
@@ -23,13 +23,13 @@ package version 0.4.0}, url =
 Authors and Third-Party Rust Crate Attributions for the 'rword' R
 Package
 ==========================================================================
-R Package: rword 0.4.0 Authors: rword Contributors
+R Package: rword 0.5.0 Authors: rword Contributors
 \<maintainers@example.org\> License: MIT + file LICENSE (Copyright 2026
 rword Contributors) Internal Rust Crates Compiled into librword_r
-(r-pkg/src/rust): - rword_r 0.4.0 (R FFI staticlib crate; part of rword,
-MIT + file LICENSE) - rword-core 0.4.0 (MIT OR Apache-2.0) - rword-ooxml
-0.4.0 (MIT OR Apache-2.0) - rword-analytics 0.4.0 (MIT OR Apache-2.0) -
-rword-wordcraft-bridge 0.4.0 (MIT OR Apache-2.0) - rword-sync 0.4.0 (MIT
+(r-pkg/src/rust): - rword_r 0.5.0 (R FFI staticlib crate; part of rword,
+MIT + file LICENSE) - rword-core 0.5.0 (MIT OR Apache-2.0) - rword-ooxml
+0.5.0 (MIT OR Apache-2.0) - rword-analytics 0.5.0 (MIT OR Apache-2.0) -
+rword-wordcraft-bridge 0.5.0 (MIT OR Apache-2.0) - rword-sync 0.5.0 (MIT
 OR Apache-2.0) External Sidecar Note: WordCraft (wordcraft /
 wordcraft-cli, https://github.com/storytold/wordcraft) is an optional
 external desktop GUI and CLI sidecar invoked via loopback TCP or

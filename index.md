@@ -1,34 +1,49 @@
 # rword
 
-`rword` provides a pure-Rust, Microsoft Office-independent lossless
-`'OOXML'` (`.docx`) engine backed by `'ooxmlsdk'` and a persistent live
-JSON control-channel bridge to the native GPU-rendered `'WordCraft'`
-desktop word processor.
+`rword` (`v0.5.0`) provides a pure-Rust, Microsoft Office-independent
+lossless `'OOXML'` (`.docx`) engine backed by `'ooxmlsdk'`, tidyverse
+copy-on-modify `Arc<Document>` handles, DuckDB/`dbplyr`/`duckplyr` SQL
+pushdown, zero-copy `nanoarrow` corpus ingestion, out-of-core streaming
+mail merge, and a persistent live JSON control-channel bridge to the
+native GPU-rendered `'WordCraft'` desktop word processor.
 
 ## Key Capabilities
 
-1.  **Surgical Live-Linked `<w:sdt>` Bindings
+1.  **Copy-on-Modify `Arc<Document>` & Tidyverse Verbs (`rword_add_*()`,
+    `tidyselect`)**: Immutable `Arc<Document>` handles
+    (`Arc::make_mut()`) support safe pipeline branching, `tidyselect`
+    column selection, `cli`/`rlang` diagnostics, and `tibble` outputs.
+2.  **Surgical Live-Linked `<w:sdt>` Bindings
     ([`rword_refresh()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_refresh.md),
     [`rword_refresh_table()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_refresh_table.md),
     [`rword_refresh_plot()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_refresh_plot.md))**:
     Updates statistical values, tables (`gt`, `flextable`,
     [`knitr::kable`](https://rdrr.io/pkg/knitr/man/kable.html),
-    `tibble`, `data.frame`), and high-DPI plots (`ragg`, `svglite`)
-    inside tagged Word Content Controls without touching surrounding
-    reviewer prose or Track Changes.
-2.  **Track Changes & Word Diffing
+    `tibble`, `data.frame`, `tbl_lazy`, `duckplyr_df` with `max_rows`
+    pushdown guards), and high-DPI plots (`ragg`, `svglite`) inside
+    tagged Word Content Controls without touching surrounding reviewer
+    prose or Track Changes.
+3.  **Track Changes & Word Diffing
     ([`rword_diff()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_diff.md),
     [`rword_pull_redlines()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_pull_redlines.md))**:
     Generates Word-compatible `<w:ins>` / `<w:del>` comparison documents
     and pulls reviewer redlines and threaded comments back into tidy R
-    data frames or `.qmd`/`.Rmd` source patches.
-3.  **Parallel Corpus Analytics
-    ([`rword_scan_corpus()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_scan_corpus.md))**:
+    tibbles or `.qmd`/`.Rmd` source patches.
+4.  **Parallel Corpus Analytics & Zero-Copy DuckDB
+    ([`rword_scan_corpus()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_scan_corpus.md),
+    [`rword_corpus_db()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_corpus_db.md))**:
     Scans hundreds or thousands of `.docx` files concurrently via Rust
-    `'rayon'`, returning columnar R `data.frame` / `tibble` summaries of
-    redlines, tables, bindings, regex matches, and `'SHA-256'` file
-    hashes.
-4.  **Tamper-Evident GxP Provenance & Preflight
+    `'rayon'` and loads results zero-copy into DuckDB via
+    [`nanoarrow::as_nanoarrow_array_stream()`](https://arrow.apache.org/nanoarrow/latest/r/reference/as_nanoarrow_array_stream.html) +
+    [`DBI::dbWriteTableArrow()`](https://dbi.r-dbi.org/reference/dbWriteTableArrow.html).
+5.  **Out-of-Core Streaming Mail Merge
+    ([`rword_mail_merge()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_mail_merge.md))**:
+    Streams `tbl_lazy` and `DBIResult` datasets in bounded `batch_size`
+    chunks via
+    [`DBI::dbFetch()`](https://dbi.r-dbi.org/reference/dbFetch.html) to
+    generate thousands of tailored `.docx`/`.pdf` deliverables with low
+    R heap overhead.
+6.  **Tamper-Evident GxP Provenance & Preflight
     ([`rword_seal()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_seal.md),
     [`rword_verify_seal()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_verify_seal.md),
     [`rword_sanitize()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_sanitize.md),
@@ -37,7 +52,7 @@ desktop word processor.
     hashes inside `customXml/rword-provenance.xml`, strips hidden
     PII/comments before external sharing, and flags non-portable
     proprietary fonts with open metric-compatible substitutes.
-5.  **Bidirectional Code \<-\> Word Sync
+7.  **Bidirectional Code \<-\> Word Sync
     ([`rword_open()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_open.md),
     [`rword_watch()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_watch.md),
     [`rword_apply_reverse_patch()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_apply_reverse_patch.md))**:
@@ -47,14 +62,15 @@ desktop word processor.
     titles/axis labels and figure sizing back into your R script using
     `'tree-sitter-r'` AST edits while blocking overwrites of
     `computed_locked` statistics.
-6.  **100% Self-Contained Visual Preview & Studio GUI
+8.  **100% Self-Contained Visual Preview & `rword Studio` 2.0 GUI
     ([`rword_preview()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_preview.md),
     [`rword_gui()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_gui.md))**:
     Renders crisp standalone HTML5 document previews
     ([`rstudioapi::viewer()`](https://rstudio.github.io/rstudioapi/reference/viewer.html)
     / browser) and an interactive Shiny **rword Studio** GUI (`<w:sdt>`
-    live editing, authoring, redlines, GxP sealing, PII stripping, AST
-    sync) with zero WordCraft or Microsoft Word required—while unlocking
+    live editing, Global Environment `ggplot` picker, Corpus DuckDB
+    Explorer, authoring, redlines, GxP sealing, PII stripping, AST sync)
+    with zero WordCraft or Microsoft Word required—while unlocking
     optional WordCraft GPU editing and PDF export whenever installed.
 
 ## Installation
@@ -135,9 +151,9 @@ optional `WordCraft` is installed
 | Feature | Pure-R `rword Studio` ([`rword_gui()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_gui.md)) | Optional WordCraft Sidecar ([`rword_open()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_open.md)) |
 |----|----|----|
 | External Binary Needed | **None** (100% self-contained R + embedded Rust engine) | Optional `wordcraft` + `wordcraft-cli` desktop binary |
-| Surface | RStudio Viewer pane, modal dialog, or web browser | Native GPU-accelerated (`wgpu`) desktop window |
-| Live `<w:sdt>` Editing | Interactive stat inputs, Chart Image Manager (upload/replace/remove), `Refresh Bindings` | Direct WYSIWYG canvas + loopback JSON control channel |
-| Authoring & Redaction | Append/Edit/Delete paragraphs, headings, bound stats, charts, body-text PII redaction | Full WYSIWYG word processor + Track Changes authoring |
+| Surface | RStudio Viewer pane, modal dialog, or web browser (`rword Studio` 2.0) | Native GPU-accelerated (`wgpu`) desktop window |
+| Live `<w:sdt>` Editing | Interactive stat inputs, Chart Image Manager + Global Env `ggplot` picker, `Refresh Bindings` | Direct WYSIWYG canvas + loopback JSON control channel |
+| Authoring & Redaction | Append/Edit/Delete paragraphs, headings, bound stats, charts, body-text PII redaction, Corpus DuckDB Explorer | Full WYSIWYG word processor + Track Changes authoring |
 | Code Sync & GxP Seal | `tree-sitter-r` AST patch + `Run Script & Refresh Preview`, SHA-256 Seal, Preflight | Automatic two-way [`rword_watch()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_watch.md) + `SyncEpochGuard` |
 | PDF Export | HTML5 print-to-PDF via browser | Native typographic PDF via [`rword_export_pdf()`](https://lauyeehow1986-hub.github.io/rword/reference/rword_export_pdf.md) |
 
@@ -159,6 +175,27 @@ seal, and Chart Image Manager
 render](reference/figures/04-live-wordcraft-gui.png)
 
 Optional WordCraft GPU sidecar and wordcraft-cli PDF render
+
+## v0.5.0 DuckDB, Zero-Copy `nanoarrow` & Streaming Mail Merge Benchmarks
+
+Reproducible benchmark script:
+[`benchmarks/bench-duckdb-v5.R`](https://lauyeehow1986-hub.github.io/rword/benchmarks/bench-duckdb-v5.R)
+(measured on Windows 11 x64, R 4.5.2).
+
+### Suite A — `rword_corpus_db()` Zero-Copy `nanoarrow` + DuckDB (1,000 `.docx` files, 3 iterations)
+
+| Benchmark | Median (ms) | Ops/sec | Memory Alloc (KB) | Speedup vs `dbWriteTable` |
+|----|---:|---:|---:|---:|
+| `rword_corpus_db_arrow_mem` | `1411.50` | `0.70` | `2213.5` | `0.91x` |
+| `rword_corpus_db_arrow_persist` | `1604.82` | `0.63` | `2287.8` | `0.80x` |
+| `baseline_scan_dbWriteTable` | `1288.89` | `0.77` | `2103.3` | `1.00x (baseline)` |
+
+### Suite B — Out-of-Core Streaming `rword_mail_merge()` (10,000 Rows, `batch_size = 500`, 1 iteration)
+
+| Benchmark            | Median (ms) | Rows/sec | R Heap Alloc (MB) |
+|----------------------|------------:|---------:|------------------:|
+| `streaming_tbl_lazy` |  `88790.59` |  `112.6` |            `3.90` |
+| `eager_data_frame`   |  `86228.50` |  `116.0` |            `1.53` |
 
 ## Quick Start
 

@@ -6,8 +6,9 @@ and
 [`svglite::svglite`](https://svglite.r-lib.org/reference/svglite.html)
 for SVG when installed), converts physical dimensions to exact integer
 EMUs (`round(inches * 914400)`), and embeds the DrawingML image inside a
-tagged Content Control (`rword:binding:<binding_id>`). When `plot` is
-`NULL`, inserts a bound placeholder text caption for AST-only workflows.
+tagged Content Control (`rword:binding:<binding_id>`) using
+copy-on-modify semantics. When `plot` is `NULL`, inserts a bound
+placeholder text caption for AST-only workflows.
 
 ## Usage
 
@@ -29,7 +30,7 @@ rword_add_plot(
 
 - doc:
 
-  An `RwordDoc` object.
+  An `rword_doc` (`RwordDoc`) object.
 
 - binding_id:
 
@@ -66,4 +67,4 @@ rword_add_plot(
 
 ## Value
 
-Invisibly returns `doc` for pipe chaining (`|>`).
+A new `rword_doc` (`RwordDoc`) object (copy-on-modify).

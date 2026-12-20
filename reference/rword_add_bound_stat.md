@@ -16,7 +16,7 @@ rword_add_bound_stat(doc, binding_id, text, alias = binding_id)
 
 - doc:
 
-  An `rword_doc` object.
+  An `rword_doc` (`RwordDoc`) object.
 
 - binding_id:
 
@@ -32,4 +32,4 @@ rword_add_bound_stat(doc, binding_id, text, alias = binding_id)
 
 ## Value
 
-Invisibly returns `doc` for pipe chaining (`|>`).
+A new `rword_doc` (`RwordDoc`) object (copy-on-modify).

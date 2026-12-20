@@ -25,7 +25,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rword</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -193,17 +193,19 @@ record as a structured <code>data.frame</code>.</p>
 <span><span class="co">#&gt; [1] 1</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $output_path</span></span>
-<span><span class="co">#&gt; [1] "C:\\Users\\lauye\\AppData\\Local\\Temp\\RtmpQngZ40\\rword_vignette_3c106247304/report_diff.docx"</span></span>
+<span><span class="co">#&gt; [1] "C:\\Users\\lauye\\AppData\\Local\\Temp\\RtmpYlIlOt\\rword_vignette_82ac59856c53/report_diff.docx"</span></span>
 <span></span>
 <span><span class="va">redlines</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rword_pull_redlines.html">rword_pull_redlines</a></span><span class="op">(</span><span class="va">diff_docx</span><span class="op">)</span></span>
 <span><span class="va">redlines</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"author"</span>, <span class="st">"text"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;        kind          author        text</span></span>
-<span><span class="co">#&gt; 1  deletion Biostatistician       0.72 </span></span>
-<span><span class="co">#&gt; 2 insertion Biostatistician       0.68 </span></span>
-<span><span class="co">#&gt; 3  deletion Biostatistician 0.58-0.89, </span></span>
-<span><span class="co">#&gt; 4 insertion Biostatistician 0.55-0.84, </span></span>
-<span><span class="co">#&gt; 5  deletion Biostatistician      0.002)</span></span>
-<span><span class="co">#&gt; 6 insertion Biostatistician     0.0005)</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 3</span></span></span>
+<span><span class="co">#&gt;   kind      author          text         </span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> deletion  Biostatistician <span style="color: #949494;">"</span>0.72 <span style="color: #949494;">"</span>      </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> insertion Biostatistician <span style="color: #949494;">"</span>0.68 <span style="color: #949494;">"</span>      </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> deletion  Biostatistician <span style="color: #949494;">"</span>0.58-0.89, <span style="color: #949494;">"</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> insertion Biostatistician <span style="color: #949494;">"</span>0.55-0.84, <span style="color: #949494;">"</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> deletion  Biostatistician <span style="color: #949494;">"</span>0.002)<span style="color: #949494;">"</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> insertion Biostatistician <span style="color: #949494;">"</span>0.0005)<span style="color: #949494;">"</span></span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="gxp-provenance-sealing-and-preflight-auditing">4. GxP Provenance Sealing and Preflight Auditing<a class="anchor" aria-label="anchor" href="#gxp-provenance-sealing-and-preflight-auditing"></a>

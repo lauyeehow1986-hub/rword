@@ -3,6 +3,7 @@
 <url><loc>https://lauyeehow1986-hub.github.io/rword/articles/benchmarks.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/articles/index.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/articles/rword-workflow.html</loc></url>
+<url><loc>https://lauyeehow1986-hub.github.io/rword/articles/tidyverse-duckdb-workflows.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/authors.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/index.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/LICENSE-text.html</loc></url>
@@ -39,6 +40,7 @@
 <url><loc>https://lauyeehow1986-hub.github.io/rword/reference/rword_batch.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/reference/rword_close.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/reference/rword_cmd.html</loc></url>
+<url><loc>https://lauyeehow1986-hub.github.io/rword/reference/rword_corpus_db.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/reference/rword_device.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/reference/rword_dev_off.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/rword/reference/rword_diff.html</loc></url>
