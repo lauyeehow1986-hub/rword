@@ -42,10 +42,12 @@ run_asan() {
 
 run_miri() {
   echo "==> [3/5] Running Miri UB checks on Miri-compatible pure-Rust crates (rword-core, rword-ooxml)..."
-  # Note: rword-sync (C FFI tree-sitter-r), rword-wordcraft-bridge (TcpListener sockets),
+  # Note: --lib skips proptest integration tests (tests/fuzz_proptest.rs), which run
+  # under native cargo test and ASan but exceed CI time limits under Miri interpretation.
+  # rword-sync (C FFI tree-sitter-r), rword-wordcraft-bridge (TcpListener sockets),
   # and rword-analytics (rayon OS thread pools) are verified by ASan and Valgrind instead.
   MIRIFLAGS="${MIRIFLAGS:--Zmiri-disable-isolation}" \
-    cargo +nightly miri test \
+    cargo +nightly miri test --lib \
       -p rword-core \
       -p rword-ooxml
 }
@@ -69,7 +71,7 @@ run_fuzz() {
     target="$(basename "$target_file" .rs)"
     count=$((count + 1))
     echo "==> Fuzzing target '$target' for ${FUZZ_SECONDS}s..."
-    (cd fuzz && cargo +nightly fuzz run "$target" -- -max_total_time="$FUZZ_SECONDS")
+    cargo +nightly fuzz run "$target" -- -max_total_time="$FUZZ_SECONDS"
   done
   if [ "$count" -eq 0 ]; then
     echo "ERROR: No fuzz targets found under fuzz/fuzz_targets/*.rs." >&2
