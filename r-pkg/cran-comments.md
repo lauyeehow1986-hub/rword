@@ -15,8 +15,10 @@ Rtools45):
 0 errors | 0 warnings | 2 notes
 
 * `checking CRAN incoming feasibility ... NOTE`:
-  `New submission`, `Size of tarball: 9122202 bytes` (includes offline
-  vendored Rust crate archive `src/rust/vendor.tar.xz`).
+  `New submission`, `Size of tarball: 9122202 bytes` (verified prior to
+  patching `serde 1.0.230` / `serde_json 1.0.157`; final rebuilt tarball size
+  `9124990` bytes, includes offline vendored Rust crate archive
+  `src/rust/vendor.tar.xz`).
 * `checking for non-standard things in the check directory ... NOTE`:
   `Found the following files/directories: ''NULL''` (known Windows local check
   artifact).
@@ -44,7 +46,7 @@ configured under a local `src/.cargo/config.toml`
 removed after staticlib linking via `Makevars` / `Makevars.win` (`C_clean`)
 and `cleanup`.
 
-* Source tarball (`rword_0.5.0.tar.gz`) size: `9,122,202` bytes (`8.70 MiB`)
+* Source tarball (`rword_0.5.0.tar.gz`) size: `9,124,990` bytes (`8.70 MiB`)
 * Vendored Rust archive (`src/rust/vendor.tar.xz`) size: `8,462,012` bytes (`8.07 MiB`, includes patched `serde 1.0.230` & `serde_json 1.0.157`)
 * Installed size (Windows x64): `24.9Mb` (`libs`: `23.7Mb`)
 

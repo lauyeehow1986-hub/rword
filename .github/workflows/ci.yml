@@ -24,6 +24,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - uses: EmbarkStudios/cargo-deny-action@v2
+        if: runner.os == 'Linux'
         with:
           command: check
       - run: cargo build --release -p rword-dev-mcp

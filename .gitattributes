@@ -1,4 +1,9 @@
 * text=auto
+*.rs text eol=lf
+*.toml text eol=lf
+*.R text eol=lf
+*.c text eol=lf
+*.h text eol=lf
 r-pkg/configure text eol=lf
 r-pkg/configure.win text eol=lf
 r-pkg/cleanup text eol=lf
