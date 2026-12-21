@@ -64,14 +64,16 @@ run_fuzz() {
     echo "ERROR: fuzz/fuzz_targets directory not found." >&2
     exit 1
   fi
+  local rust_target
+  rust_target="$(rustc -vV | awk '/^host:/ { print $2 }')"
   local count=0
   for target_file in fuzz/fuzz_targets/*.rs; do
     [ -e "$target_file" ] || continue
     local target
     target="$(basename "$target_file" .rs)"
     count=$((count + 1))
-    echo "==> Fuzzing target '$target' for ${FUZZ_SECONDS}s..."
-    cargo +nightly fuzz run "$target" -- -max_total_time="$FUZZ_SECONDS"
+    echo "==> Fuzzing target '$target' (${rust_target}) for ${FUZZ_SECONDS}s..."
+    cargo +nightly fuzz run --target "$rust_target" "$target" -- -max_total_time="$FUZZ_SECONDS"
   done
   if [ "$count" -eq 0 ]; then
     echo "ERROR: No fuzz targets found under fuzz/fuzz_targets/*.rs." >&2
