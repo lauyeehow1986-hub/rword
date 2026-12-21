@@ -18,7 +18,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Install xz-utils
-        run: sudo apt-get update && sudo apt-get install -y xz-utils
+        run: command -v xz >/dev/null 2>&1 || ((sudo apt-get update || true) && sudo apt-get install -y xz-utils)
       - uses: r-lib/actions/setup-pandoc@v2
       - uses: r-lib/actions/setup-r@v2
       - uses: r-lib/actions/setup-r-dependencies@v2
@@ -32,14 +32,16 @@ jobs:
       - name: Check R source tarball (--as-cran offline)
         run: CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 R CMD check --as-cran --no-manual rword_*.tar.gz
       - name: Generate SHA256SUMS.txt
-        run: sha256sum rword_*.tar.gz r-pkg/src/rust/vendor.tar.xz > SHA256SUMS.txt
+        run: |
+          cp r-pkg/src/rust/vendor.tar.xz ./vendor.tar.xz
+          sha256sum rword_*.tar.gz vendor.tar.xz > SHA256SUMS.txt
       - name: Upload source release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: rword-cran-release-artifacts
           path: |
             rword_*.tar.gz
-            r-pkg/src/rust/vendor.tar.xz
+            vendor.tar.xz
             SHA256SUMS.txt
 
   build-binaries:

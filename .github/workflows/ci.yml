@@ -47,7 +47,7 @@ jobs:
           workspaces: r-pkg/src/rust
       - name: Install xz on Linux
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xz-utils
+        run: command -v xz >/dev/null 2>&1 || ((sudo apt-get update || true) && sudo apt-get install -y xz-utils)
       - name: Install xz on macOS
         if: runner.os == 'macOS'
         run: command -v xz >/dev/null 2>&1 || brew install xz
@@ -110,7 +110,7 @@ jobs:
         run: |
           ! cargo tree -p rword-wordcraft-bridge --edges normal | grep -q "tokio"
       - name: Install xz on Linux
-        run: sudo apt-get update && sudo apt-get install -y xz-utils
+        run: command -v xz >/dev/null 2>&1 || ((sudo apt-get update || true) && sudo apt-get install -y xz-utils)
       - uses: r-lib/actions/setup-pandoc@v2
       - uses: r-lib/actions/setup-r@v2
       - uses: r-lib/actions/setup-r-dependencies@v2
@@ -149,7 +149,7 @@ jobs:
         with:
           tool: cargo-llvm-cov,cargo-fuzz
       - name: Install Valgrind and system tools
-        run: sudo apt-get update && sudo apt-get install -y valgrind xz-utils
+        run: (sudo apt-get update || true) && sudo apt-get install -y valgrind xz-utils
       - uses: r-lib/actions/setup-pandoc@v2
       - uses: r-lib/actions/setup-r@v2
       - uses: r-lib/actions/setup-r-dependencies@v2
