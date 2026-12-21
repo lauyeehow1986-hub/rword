@@ -179,8 +179,17 @@ pub fn apply_viewer_mutation(
 
     let edits = merge_and_sort_edits(raw_edits);
     let mut new_source = source.to_string();
+    let mut last_start = new_source.len();
     for edit in &edits {
+        if edit.byte_start > edit.byte_end
+            || edit.byte_end > last_start
+            || !new_source.is_char_boundary(edit.byte_start)
+            || !new_source.is_char_boundary(edit.byte_end)
+        {
+            return Err(SyncError::ParseFailed);
+        }
         new_source.replace_range(edit.byte_start..edit.byte_end, &edit.new_text);
+        last_start = edit.byte_start;
     }
     let (new_epoch, new_file_sha256) = guard.record_reverse_write(file, &new_source);
 
@@ -496,7 +505,7 @@ fn upsert_multiple_expr_args(
         }
     }
     if !missing_parts.is_empty() {
-        let insert_byte = args_node.end_byte().saturating_sub(1);
+        let insert_byte = args_insert_byte(source, args_node);
         let has_any_arg = args_node.named_child_count() > 0;
         let prefix = if has_any_arg { ", " } else { "" };
         edits.push(span_to_edit(
@@ -695,7 +704,7 @@ fn upsert_named_arg(
     }
 
     // Not found: insert `, arg_name = new_val_expr` immediately before closing `)`
-    let insert_byte = args_node.end_byte().saturating_sub(1);
+    let insert_byte = args_insert_byte(source, args_node);
     let has_any_arg = args_node.named_child_count() > 0;
     let prefix = if has_any_arg { ", " } else { "" };
     span_to_edit(
@@ -965,8 +974,25 @@ fn node_to_edit(file: &str, node: Node<'_>, new_text: String) -> TextEdit {
     }
 }
 
+fn clamp_char_boundary(source: &str, idx: usize) -> usize {
+    let mut i = idx.min(source.len());
+    while i > 0 && !source.is_char_boundary(i) {
+        i -= 1;
+    }
+    i
+}
+
+fn args_insert_byte(source: &str, args_node: Node<'_>) -> usize {
+    let end = args_node.end_byte().min(source.len());
+    if end > args_node.start_byte() && source.as_bytes().get(end - 1) == Some(&b')') {
+        end - 1
+    } else {
+        clamp_char_boundary(source, end)
+    }
+}
+
 fn byte_to_1based_pos(source: &str, byte_idx: usize) -> (usize, usize) {
-    let prefix = &source[..byte_idx.min(source.len())];
+    let prefix = &source[..clamp_char_boundary(source, byte_idx)];
     let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
     let col = prefix
         .rfind('\n')

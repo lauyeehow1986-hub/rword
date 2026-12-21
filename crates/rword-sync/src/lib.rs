@@ -296,4 +296,81 @@ doc <- rword_new() |>
 
         assert!(matches!(locked, PatchOutcome::LockedReviewNote { .. }));
     }
+
+    #[test]
+    fn reverse_lens_handles_unclosed_utf8_call_without_panicking() {
+        const FUZZ_CRASH: &[u8] = &[
+            89, 48, 114, 119, 111, 114, 100, 95, 97, 100, 100, 95, 112, 50, 45, 114, 119, 111, 114,
+            100, 95, 115, 101, 110, 100, 95, 112, 108, 111, 116, 40, 100, 95, 116, 97, 98, 108,
+            101, 101, 101, 101, 101, 101, 101, 112, 112, 112, 112, 0, 112, 40, 41, 112, 112, 113,
+            0, 0, 112, 0, 112, 40, 112, 112, 52, 41, 112, 112, 0, 112, 0, 112, 40, 112, 112, 48,
+            41, 112, 112, 16, 43, 12, 29, 0, 0, 216, 165,
+        ];
+        let fuzz_src = std::str::from_utf8(FUZZ_CRASH).expect("valid utf-8 fuzz input");
+        let explicit_src = "rword_add_plot(\"fig_km\", p_kmإ";
+
+        for src in [fuzz_src, explicit_src] {
+            let mut guard = SyncEpochGuard::new();
+            let Ok(sm) = index_r_script("fuzz.R", src, 0) else {
+                continue;
+            };
+            for entry in &sm.entries {
+                let id = entry.binding_id.clone();
+                let _ = apply_viewer_mutation(
+                    "fuzz.R",
+                    src,
+                    &ViewerMutation::ResizePlot {
+                        binding_id: id.clone(),
+                        width_in: 5.5,
+                        height_in: 4.0,
+                    },
+                    None,
+                    &mut guard,
+                );
+                let _ = apply_viewer_mutation(
+                    "fuzz.R",
+                    src,
+                    &ViewerMutation::EditLiteralText {
+                        binding_id: id.clone(),
+                        new_text: "Updated".to_string(),
+                        bold: Some(true),
+                        italic: None,
+                    },
+                    None,
+                    &mut guard,
+                );
+                let _ = apply_viewer_mutation(
+                    "fuzz.R",
+                    src,
+                    &ViewerMutation::UpdateGgplotLabs {
+                        binding_id: id.clone(),
+                        title: Some("Title".to_string()),
+                        subtitle: None,
+                        caption: None,
+                        x: Some("X".to_string()),
+                        y: None,
+                    },
+                    None,
+                    &mut guard,
+                );
+                let _ = apply_viewer_mutation(
+                    "fuzz.R",
+                    src,
+                    &ViewerMutation::ReorderPipeStep {
+                        binding_id: id.clone(),
+                        target_index: 1,
+                    },
+                    None,
+                    &mut guard,
+                );
+                let _ = apply_viewer_mutation(
+                    "fuzz.R",
+                    src,
+                    &ViewerMutation::DeletePipeStep { binding_id: id },
+                    None,
+                    &mut guard,
+                );
+            }
+        }
+    }
 }
