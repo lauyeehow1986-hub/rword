@@ -47,6 +47,13 @@ test_that("rword_install_gui verifies SHA-256 checksums, installs offline mirror
   expect_false(file.exists(file.path(cache_bad, spec$asset)))
   expect_false(file.exists(file.path(cache_bad, spec$bin_name)))
 
+  # 1b. Missing dest_dir and missing output_pdf must error (no default home/getwd writes)
+  expect_error(rword_install_gui(), "dest_dir")
+  tmp_docx <- tempfile("wc_pdf_in_", fileext = ".docx")
+  on.exit(unlink(tmp_docx), add = TRUE)
+  rword_save(rword_new() |> rword_add_paragraph("PDF check"), tmp_docx)
+  expect_error(rword_export_pdf(tmp_docx), "output_pdf")
+
   # 2. Valid local raw binary install via url + sha256 works across all OSes
   raw_bin <- file.path(stage_dir, spec$bin_name)
   raw_cli <- file.path(stage_dir, spec$cli_name)

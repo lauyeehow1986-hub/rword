@@ -11,8 +11,8 @@ rword_addin_pull_redlines(path = NULL)
 Defaults to the active RStudio/Positron editor document.}
 }
 \value{
-Invisibly returns the extracted redlines \code{data.frame}, or \code{NULL} if
-no target \code{.docx} file is available.
+Returns the extracted redlines \code{data.frame} (or \code{tibble}), or \code{NULL}
+invisibly if no target \code{.docx} file is available.
 }
 \description{
 RStudio and Positron Addin binding (\verb{Pull Reviewer Redlines to Console}),

@@ -4,16 +4,18 @@ Version: 0.5.0
 Authors@R: 
     person("Yee How", "Lau", email = "lauyeehow1986@gmail.com", role = c("aut", "cre", "cph"))
 Description: Provides a pure-Rust, Microsoft Office-independent lossless Office Open
-    XML engine backed by 'ooxmlsdk', a self-contained interactive visual
-    viewer and editor for 'RStudio' and web browsers, and an optional
-    live JSON control-channel bridge to the native GPU-rendered
-    'WordCraft' desktop word processor. Supports automatic bidirectional
-    code and document synchronization via 'tree-sitter-r' abstract syntax
-    tree lenses and file watchers, surgical live-linked statistical
-    Content Controls ('w:sdt'), Track Changes pull-back, parallel
-    multi-document corpus analytics via 'rayon', tamper-evident 'SHA-256'
-    provenance sealing, sensitive metadata removal, and font-metric
-    compatibility auditing.
+    Extensible Markup Language (OOXML) engine backed by 'ooxmlsdk', a
+    self-contained interactive visual viewer and editor for 'RStudio' and
+    web browsers, and an optional live JavaScript Object Notation (JSON)
+    control-channel bridge to the native graphics processing unit (GPU)
+    rendered 'WordCraft' desktop word processor. Supports automatic
+    bidirectional code and document synchronization via 'tree-sitter-r'
+    abstract syntax tree lenses and file watchers, surgical live-linked
+    statistical structured document tag ('w:sdt') Content Controls, Track
+    Changes pull-back, parallel multi-document corpus analytics via 'rayon',
+    tamper-evident Secure Hash Algorithm 256-bit (SHA-256) provenance
+    sealing, sensitive metadata removal, and font-metric compatibility
+    auditing.
 URL: https://lauyeehow1986-hub.github.io/rword/,
     https://github.com/lauyeehow1986-hub/rword
 BugReports: https://github.com/lauyeehow1986-hub/rword/issues

@@ -69,7 +69,11 @@ rword_document <- function(reference_docx = "default",
     }
 
     if (isTRUE(export_pdf)) {
-      rword_export_pdf(output_file, profile = pdf_profile)
+      rword_export_pdf(
+        output_file,
+        output_pdf = sub("\\.docx$", ".pdf", output_file, ignore.case = TRUE),
+        profile = pdf_profile
+      )
     }
 
     if (isTRUE(open_gui)) {
@@ -95,15 +99,15 @@ rword_document <- function(reference_docx = "default",
 #' `rword-sdt.lua`) into `file.path(dir, "_extensions", "rword")`.
 #'
 #' @param dir Target project directory where `_extensions/rword/` will be
-#'   created (default `"."`).
+#'   created (required; for example `tempdir()` or a project directory).
 #' @param overwrite Logical; if `TRUE`, overwrite existing files in the target
 #'   extension directory (default `FALSE`).
 #' @return Invisibly returns the path to the installed `_extensions/rword`
 #'   directory.
 #' @export
-rword_use_quarto_extension <- function(dir = ".", overwrite = FALSE) {
-  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) {
-    cli::cli_abort("{.arg dir} must be a non-empty character path.")
+rword_use_quarto_extension <- function(dir, overwrite = FALSE) {
+  if (missing(dir) || !is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) {
+    cli::cli_abort("{.arg dir} must be a non-empty character path (for example, {.code tempdir()}).")
   }
 
   ext_src <- system.file("quarto", "_extensions", "rword", package = "rword")

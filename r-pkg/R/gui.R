@@ -1276,7 +1276,7 @@ rword_preview <- function(x, output_html = NULL, open = interactive(), inspector
             style = "font-size:13px;margin:8px 0 0 0;color:#334155;",
             "The self-contained rword Studio GUI runs without WordCraft or internet access. ",
             "Optional high-fidelity GPU rendering and PDF export can be added later with ",
-            htmltools::tags$code("rword_install_gui()"),
+            htmltools::tags$code("rword_install_gui(dest_dir = ...)"),
             "."
           )
         )

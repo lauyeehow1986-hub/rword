@@ -119,8 +119,8 @@ rword_addin_refresh_stats <- function(path = NULL, bindings = getOption("rword.a
 #'
 #' @param path Optional path to a `.docx` (or companion `.R`/`.Rmd`/`.qmd`) file.
 #'   Defaults to the active RStudio/Positron editor document.
-#' @return Invisibly returns the extracted redlines `data.frame`, or `NULL` if
-#'   no target `.docx` file is available.
+#' @return Returns the extracted redlines `data.frame` (or `tibble`), or `NULL`
+#'   invisibly if no target `.docx` file is available.
 #' @export
 rword_addin_pull_redlines <- function(path = NULL) {
   target <- .resolve_companion_docx(path)
@@ -136,10 +136,9 @@ rword_addin_pull_redlines <- function(path = NULL) {
   if (nrow(rl) == 0L) {
     message(sprintf("No Track Changes or margin comments found in %s.", basename(target)))
   } else {
-    message(sprintf("Pulled %d redline/comment event(s) from %s:", nrow(rl), basename(target)))
-    print(rl)
+    message(sprintf("Pulled %d redline/comment event(s) from %s.", nrow(rl), basename(target)))
   }
-  invisible(rl)
+  rl
 }
 
 #' Push the most recent ggplot2 figure into the active WordCraft window

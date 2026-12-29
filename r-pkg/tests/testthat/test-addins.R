@@ -102,6 +102,24 @@ test_that("programmatic rword_addin_refresh_stats() and rword_addin_pull_redline
   )
   expect_s3_class(rl, "data.frame")
   expect_equal(nrow(rl), 0L)
+
+  # Non-empty redlines: must produce zero stdout under suppressMessages() and return visibly
+  v2_path <- file.path(work_dir, "report_v2.docx")
+  diff_path <- file.path(work_dir, "report_diff.docx")
+  rword_new() |>
+    rword_add_paragraph("Clinical Report Updated") |>
+    rword_add_bound_stat("n_patients", "300", alias = "Sample Size") |>
+    rword_save(v2_path)
+  rword_diff(docx_path, v2_path, diff_path, author = "Reviewer")
+
+  vis <- NULL
+  out <- utils::capture.output(
+    suppressMessages(vis <- withVisible(rword_addin_pull_redlines(path = diff_path)))
+  )
+  expect_length(out, 0L)
+  expect_true(vis$visible)
+  expect_s3_class(vis$value, "data.frame")
+  expect_gte(nrow(vis$value), 1L)
 })
 
 test_that("rword_addin_toggle_watch() starts and stops watcher cleanly under tempdir()", {

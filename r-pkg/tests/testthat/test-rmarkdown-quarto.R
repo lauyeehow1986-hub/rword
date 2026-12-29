@@ -81,6 +81,7 @@ test_that("rword_use_quarto_extension() installs extension files and respects ov
   rword_use_quarto_extension(dir = proj_dir, overwrite = TRUE)
   expect_true(any(grepl("rword-sdt\\.lua", readLines(yml_path, warn = FALSE))))
 
+  expect_error(rword_use_quarto_extension(), "non-empty character path")
   expect_error(rword_use_quarto_extension(dir = ""), "non-empty character path")
   expect_error(rword_use_quarto_extension(dir = NA_character_), "non-empty character path")
 })

@@ -4,11 +4,11 @@
 \alias{rword_use_quarto_extension}
 \title{Install the bundled Quarto \code{rword} extension into a project directory}
 \usage{
-rword_use_quarto_extension(dir = ".", overwrite = FALSE)
+rword_use_quarto_extension(dir, overwrite = FALSE)
 }
 \arguments{
 \item{dir}{Target project directory where \verb{_extensions/rword/} will be
-created (default \code{"."}).}
+created (required; for example \code{tempdir()} or a project directory).}
 
 \item{overwrite}{Logical; if \code{TRUE}, overwrite existing files in the target
 extension directory (default \code{FALSE}).}

@@ -6,14 +6,14 @@
 \usage{
 rword_export_pdf(
   input_docx,
-  output_pdf = sub("\\\\.docx$", ".pdf", input_docx, ignore.case = TRUE),
+  output_pdf,
   profile = c("standard", "pdf-a", "pdf-ua")
 )
 }
 \arguments{
 \item{input_docx}{Path to the input \code{.docx} (or WordCraft-supported) document.}
 
-\item{output_pdf}{Destination \code{.pdf} file path (defaults to replacing \code{.docx} with \code{.pdf}).}
+\item{output_pdf}{Destination \code{.pdf} file path (required; no default write path is set).}
 
 \item{profile}{PDF conformance profile: \code{"standard"}, \code{"pdf-a"}, or \code{"pdf-ua"}.}
 }

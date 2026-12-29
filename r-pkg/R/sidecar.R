@@ -110,29 +110,69 @@
   cached_bin
 }
 
+#' Read-only lookup for an installed WordCraft executable
+#'
+#' Checks `dest_dir` (if provided), `tools::R_user_dir("rword", "cache")`, and
+#' `PATH` without creating any directories or writing files.
+#'
+#' @param version WordCraft release version string (default `"0.19.1"`).
+#' @param dest_dir Optional directory to inspect first (read-only).
+#' @return Character path to the executable if found, otherwise `NULL`.
+#' @keywords internal
+.find_wordcraft_bin <- function(version = "0.19.1", dest_dir = NULL) {
+  spec <- .wordcraft_platform_spec(version = version)
+  if (!is.null(dest_dir)) {
+    .check_scalar_chr(dest_dir, allow_empty = FALSE, allow_blank = FALSE)
+    candidate <- as.character(fs::path_norm(fs::path(dest_dir, spec$bin_name)))
+    if (fs::file_exists(candidate)) {
+      return(candidate)
+    }
+  }
+  cached_bin <- as.character(
+    fs::path_norm(fs::path(tools::R_user_dir("rword", "cache"), spec$bin_name))
+  )
+  if (fs::file_exists(cached_bin)) {
+    return(cached_bin)
+  }
+  on_path <- unname(Sys.which(spec$bin_name))
+  if (nzchar(on_path)) {
+    return(on_path)
+  }
+  NULL
+}
+
 #' Locate or install the verified native WordCraft desktop GUI sidecar
 #'
-#' Resolves `wordcraft` from `tools::R_user_dir("rword", "cache")` or `PATH`,
-#' or installs a SHA-256 verified binary archive from a local mirror directory,
-#' local archive/binary path, or release URL into the R user cache directory.
+#' Resolves `wordcraft` from `dest_dir` or `PATH` (read-only), or installs a
+#' SHA-256 verified binary archive from a local mirror directory, local
+#' archive/binary path, or release URL into the caller-supplied `dest_dir`.
+#' To comply with CRAN policies, `dest_dir` has no default value and no
+#' directories are created unless an installation is actually performed.
 #'
 #' @param version WordCraft release version string (default `"0.19.1"`).
 #' @param url Optional release archive URL, `file://` URI, or local file path to install.
 #' @param sha256 Expected lowercase hex SHA-256 checksum for mandatory archive verification.
-#' @param dest_dir Target cache directory (defaults to `tools::R_user_dir("rword", "cache")`).
+#' @param dest_dir Target directory where the verified binary should be installed
+#'   or looked up (required; for example `tempdir()` or
+#'   `tools::R_user_dir("rword", "cache")`).
 #' @param mirror_dir Optional local offline mirror directory containing the platform
 #'   release asset and optional `SHA256SUMS.txt` (defaults to `getOption("rword.mirror_dir", NULL)`).
-#' @param force Logical; if `TRUE`, bypass existing cached/`PATH` binaries and reinstall.
+#' @param force Logical; if `TRUE`, bypass existing binaries in `dest_dir`/`PATH` and reinstall.
 #' @return Character path to the resolved or installed `wordcraft` executable.
 #' @export
 rword_install_gui <- function(version = "0.19.1",
                               url = NULL,
                               sha256 = NULL,
-                              dest_dir = tools::R_user_dir("rword", "cache"),
+                              dest_dir,
                               mirror_dir = getOption("rword.mirror_dir", NULL),
                               force = FALSE) {
+  if (missing(dest_dir) || is.null(dest_dir)) {
+    cli::cli_abort(c(
+      "{.arg dest_dir} must be supplied explicitly (no default write path is set).",
+      "i" = "Pass e.g. {.code dest_dir = tempdir()} or {.code dest_dir = tools::R_user_dir(\"rword\", \"cache\")}."
+    ))
+  }
   .check_scalar_chr(dest_dir, allow_empty = FALSE, allow_blank = FALSE)
-  fs::dir_create(dest_dir)
   dest_dir_norm <- as.character(fs::path_norm(dest_dir))
   spec <- .wordcraft_platform_spec(version = version)
   cached_bin <- as.character(fs::path_norm(fs::path(dest_dir_norm, spec$bin_name)))
@@ -147,7 +187,7 @@ rword_install_gui <- function(version = "0.19.1",
       return(on_path)
     }
     cli::cli_abort(c(
-      "WordCraft GUI binary ({.file {spec$bin_name}}) not found in cache ({.path {dest_dir_norm}}) or {.envvar PATH}.",
+      "WordCraft GUI binary ({.file {spec$bin_name}}) not found in {.path {dest_dir_norm}} or {.envvar PATH}.",
       "i" = "Supply {.arg url} + {.arg sha256} (e.g. {.url {spec$url}}) or {.arg mirror_dir} containing {.file {spec$asset}}."
     ))
   }
@@ -179,6 +219,8 @@ rword_install_gui <- function(version = "0.19.1",
     }
     source_loc <- spec$url
   }
+
+  fs::dir_create(dest_dir_norm)
 
   clean_src <- sub("[?#].*$", "", source_loc)
   archive <- as.character(fs::path_norm(fs::path(dest_dir_norm, basename(clean_src))))
@@ -327,7 +369,14 @@ rword_open <- function(path = NULL,
   .check_scalar_chr(control_key, allow_empty = TRUE, allow_blank = TRUE)
 
   if (is.null(wordcraft_bin)) {
-    wordcraft_bin <- rword_install_gui()
+    wordcraft_bin <- .find_wordcraft_bin()
+    if (is.null(wordcraft_bin)) {
+      spec <- .wordcraft_platform_spec()
+      cli::cli_abort(c(
+        "WordCraft GUI binary ({.file {spec$bin_name}}) not found in user cache or {.envvar PATH}.",
+        "i" = "Pass {.arg wordcraft_bin} explicitly or install via {.code rword_install_gui(dest_dir = ..., url = ..., sha256 = ...)}."
+      ))
+    }
   } else {
     .check_scalar_chr(wordcraft_bin, allow_empty = FALSE, allow_blank = FALSE)
   }
@@ -529,14 +578,17 @@ rword_pull_table <- function(session, as_tibble = FALSE, na_string = "") {
 #' Export a document to PDF via the headless `wordcraft-cli` binary
 #'
 #' @param input_docx Path to the input `.docx` (or WordCraft-supported) document.
-#' @param output_pdf Destination `.pdf` file path (defaults to replacing `.docx` with `.pdf`).
+#' @param output_pdf Destination `.pdf` file path (required; no default write path is set).
 #' @param profile PDF conformance profile: `"standard"`, `"pdf-a"`, or `"pdf-ua"`.
 #' @return Invisibly returns `output_pdf`.
 #' @export
 rword_export_pdf <- function(input_docx,
-                             output_pdf = sub("\\.docx$", ".pdf", input_docx, ignore.case = TRUE),
+                             output_pdf,
                              profile = c("standard", "pdf-a", "pdf-ua")) {
   norm_in <- .check_existing_file(input_docx)
+  if (missing(output_pdf)) {
+    cli::cli_abort("{.arg output_pdf} must be supplied explicitly.")
+  }
   .check_scalar_chr(output_pdf, allow_empty = FALSE, allow_blank = FALSE)
   profile <- rlang::arg_match(profile)
 

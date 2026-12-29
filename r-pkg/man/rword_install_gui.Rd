@@ -8,7 +8,7 @@ rword_install_gui(
   version = "0.19.1",
   url = NULL,
   sha256 = NULL,
-  dest_dir = tools::R_user_dir("rword", "cache"),
+  dest_dir,
   mirror_dir = getOption("rword.mirror_dir", NULL),
   force = FALSE
 )
@@ -20,18 +20,22 @@ rword_install_gui(
 
 \item{sha256}{Expected lowercase hex SHA-256 checksum for mandatory archive verification.}
 
-\item{dest_dir}{Target cache directory (defaults to \code{tools::R_user_dir("rword", "cache")}).}
+\item{dest_dir}{Target directory where the verified binary should be installed
+or looked up (required; for example \code{tempdir()} or
+\code{tools::R_user_dir("rword", "cache")}).}
 
 \item{mirror_dir}{Optional local offline mirror directory containing the platform
 release asset and optional \code{SHA256SUMS.txt} (defaults to \code{getOption("rword.mirror_dir", NULL)}).}
 
-\item{force}{Logical; if \code{TRUE}, bypass existing cached/\code{PATH} binaries and reinstall.}
+\item{force}{Logical; if \code{TRUE}, bypass existing binaries in \code{dest_dir}/\code{PATH} and reinstall.}
 }
 \value{
 Character path to the resolved or installed \code{wordcraft} executable.
 }
 \description{
-Resolves \code{wordcraft} from \code{tools::R_user_dir("rword", "cache")} or \code{PATH},
-or installs a SHA-256 verified binary archive from a local mirror directory,
-local archive/binary path, or release URL into the R user cache directory.
+Resolves \code{wordcraft} from \code{dest_dir} or \code{PATH} (read-only), or installs a
+SHA-256 verified binary archive from a local mirror directory, local
+archive/binary path, or release URL into the caller-supplied \code{dest_dir}.
+To comply with CRAN policies, \code{dest_dir} has no default value and no
+directories are created unless an installation is actually performed.
 }
