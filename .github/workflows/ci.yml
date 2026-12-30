@@ -72,13 +72,12 @@ jobs:
         env:
           CARGO_NET_OFFLINE: "true"
           CARGO_BUILD_JOBS: "2"
-      - name: Check spelling and URLs
+      - name: Check CRAN policies, spelling, and URLs
         shell: Rscript {0}
         run: |
-          spell_res <- spelling::spell_check_package("r-pkg")
-          if (nrow(spell_res) > 0) {
-            print(spell_res)
-            stop("Spell check failed with ", nrow(spell_res), " unknown word(s).", call. = FALSE)
+          rc <- system2("Rscript", c("scripts/cran-autofix.R", "--check"))
+          if (!identical(as.integer(rc), 0L)) {
+            stop("CRAN policy guardrail failed.", call. = FALSE)
           }
           url_res <- urlchecker::url_check("r-pkg")
           if (nrow(url_res) > 0) {

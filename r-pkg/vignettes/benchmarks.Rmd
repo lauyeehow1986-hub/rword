@@ -104,34 +104,39 @@ has_compare_pkgs <- requireNamespace("bench", quietly = TRUE) &&
   requireNamespace("officer", quietly = TRUE)
 
 if (has_compare_pkgs) {
-  cmp_seed <- file.path(bench_dir, "cmp_seed.docx")
-  print(officer::read_docx(), target = cmp_seed)
-  cmp_docx <- file.path(bench_dir, "cmp_fixture.docx")
-  rword_read_docx(cmp_seed) |>
-    rword_add_heading("Benchmark Fixture", level = 1L) |>
-    rword_add_bound_stat("primary_hr", "HR = 0.68", alias = "Primary HR") |>
-    rword_add_bound_table("efficacy_tbl", tbl) |>
-    rword_save(cmp_docx)
-  cmp_paths <- file.path(bench_dir, sprintf("cmp_%02d.docx", seq_len(20L)))
-  invisible(vapply(cmp_paths, function(p) file.copy(cmp_docx, p, overwrite = TRUE), logical(1L)))
+  tryCatch({
+    cmp_seed <- file.path(bench_dir, "cmp_seed.docx")
+    print(officer::read_docx(), target = cmp_seed)
+    cmp_docx <- file.path(bench_dir, "cmp_fixture.docx")
+    rword_read_docx(cmp_seed) |>
+      rword_add_heading("Benchmark Fixture", level = 1L) |>
+      rword_add_bound_stat("primary_hr", "HR = 0.68", alias = "Primary HR") |>
+      rword_add_bound_table("efficacy_tbl", tbl) |>
+      rword_save(cmp_docx)
+    cmp_paths <- file.path(bench_dir, sprintf("cmp_%02d.docx", seq_len(20L)))
+    invisible(vapply(cmp_paths, function(p) file.copy(cmp_docx, p, overwrite = TRUE), logical(1L)))
 
-  cmp <- bench::mark(
-    rword_read = {
-      d <- rword_read_docx(cmp_docx)
-      rword_stats(d)
-    },
-    officer_read = {
-      d <- officer::read_docx(cmp_docx)
-      officer::docx_summary(d)
-    },
-    rword_corpus_20 = rword_scan_corpus(cmp_paths, pattern = "HR = 0\\.[0-9]+"),
-    officer_corpus_20 = lapply(cmp_paths, function(p) {
-      officer::docx_summary(officer::read_docx(p))
-    }),
-    iterations = 3L,
-    check = FALSE
-  )
-  cmp[, c("expression", "median", "itr/sec", "mem_alloc")]
+    cmp <- bench::mark(
+      rword_read = {
+        d <- rword_read_docx(cmp_docx)
+        rword_stats(d)
+      },
+      officer_read = {
+        d <- officer::read_docx(cmp_docx)
+        officer::docx_summary(d)
+      },
+      rword_corpus_20 = rword_scan_corpus(cmp_paths, pattern = "HR = 0\\.[0-9]+"),
+      officer_corpus_20 = lapply(cmp_paths, function(p) {
+        officer::docx_summary(officer::read_docx(p))
+      }),
+      iterations = 3L,
+      check = FALSE,
+      memory = FALSE
+    )
+    cmp[, c("expression", "median", "itr/sec")]
+  }, error = function(e) {
+    message("Optional comparative benchmark skipped: ", conditionMessage(e))
+  })
 } else {
   message("Install 'bench' and 'officer' (and optionally 'docxtractr') to run full comparative timings via benches/r_benchmark.R.")
 }

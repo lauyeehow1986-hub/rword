@@ -1,0 +1,51 @@
+name: Autofix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autofix-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  autofix:
+    name: Format Rust, roxygen2 & LF Hygiene
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: r-lib/actions/setup-r@v2
+      - name: Install lightweight roxygen2 and R Imports
+        shell: Rscript {0}
+        run: |
+          install.packages(
+            c("roxygen2", "spelling", "cli", "fs", "glue", "jsonlite", "processx", "rlang", "tibble", "tidyselect", "vctrs", "withr"),
+            repos = "https://packagemanager.posit.co/cran/__linux__/resolute/latest"
+          )
+      - name: Run autofix (LF normalization, roxygen2, cargo fmt)
+        run: Rscript scripts/cran-autofix.R --fix
+      - name: Commit and push autofix changes
+        run: |
+          if [ -n "$(git status --porcelain crates r-pkg/R r-pkg/man r-pkg/src/Makevars r-pkg/src/Makevars.win r-pkg/configure r-pkg/cleanup scripts)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add crates r-pkg/R r-pkg/man r-pkg/src/Makevars r-pkg/src/Makevars.win r-pkg/configure r-pkg/cleanup scripts
+            git commit -m "chore(autofix): format Rust, update roxygen docs, and normalize LF"
+            git push
+          else
+            echo "No autofix edits needed."
+          fi
+      - name: Verify CRAN policy guardrails
+        run: Rscript scripts/cran-autofix.R --check
