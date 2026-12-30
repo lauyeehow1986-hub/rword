@@ -1,18 +1,23 @@
+-include rust_link_flags.mk
+
 TARGET = $(subst 64,x86_64,$(subst 32,i686,$(WIN)))-pc-windows-gnu
 TARGET_DIR = ./rust/target
 LIBDIR = $(TARGET_DIR)/$(TARGET)/release
 STATLIB = $(LIBDIR)/librword_r.a
-PKG_LIBS = -L$(LIBDIR) -lrword_r -lws2_32 -ladvapi32 -luserenv -lbcrypt -lntdll
+PKG_LIBS = $(RWORD_LINK_FLAGS) -L$(LIBDIR) -lrword_r -lws2_32 -ladvapi32 -luserenv -lbcrypt -lntdll
 
 all: C_clean
 
 $(SHLIB): $(STATLIB)
 
 C_clean: $(SHLIB)
-	rm -Rf $(TARGET_DIR) ./rust/vendor ./rust/crates ./rust/vendored ./rust/vendor-config.toml $(CURDIR)/.cargo
+	rm -Rf $(TARGET_DIR) ./rust/vendor ./rust/crates ./rust/vendored ./rust/vendor-config.toml $(CURDIR)/.cargo rust_link_flags.mk
 
 $(STATLIB):
 	SHIM_DIR="$$(cygpath -m "$$(pwd)" 2>/dev/null || pwd)"; \
+	if [ -n "$(RWORD_CARGO_LINKER)" ]; then \
+		export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$(RWORD_CARGO_LINKER)"; \
+	fi; \
 	if [ -f ./rust/vendor.tar.xz ]; then \
 		if [ ! -f ./rust/vendored/Cargo.toml ]; then \
 			tar -xf ./rust/vendor.tar.xz -C ./rust; \
@@ -28,4 +33,4 @@ $(STATLIB):
 	fi
 
 clean:
-	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS) $(TARGET_DIR) ./rust/vendor ./rust/crates ./rust/vendored ./rust/vendor-config.toml $(CURDIR)/.cargo
+	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS) $(TARGET_DIR) ./rust/vendor ./rust/crates ./rust/vendored ./rust/vendor-config.toml $(CURDIR)/.cargo rust_link_flags.mk

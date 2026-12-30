@@ -37,6 +37,7 @@ lf_targets <- unique(c(
   file.path(pkg_dir, "src", "Makevars"),
   file.path(pkg_dir, "src", "Makevars.win"),
   file.path(pkg_dir, "configure"),
+  file.path(pkg_dir, "configure.win"),
   file.path(pkg_dir, "cleanup"),
   list.files(file.path(root, "scripts"), pattern = "\\.(R|sh)$", full.names = TRUE)
 ))

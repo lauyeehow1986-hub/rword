@@ -13,6 +13,67 @@ fi
 
 echo "Found $(rustc --version) and $(cargo --version)"
 
+# Rust >= 1.101 enables native TLS on *-windows-gnu (rust-lang/rust#159021),
+# which GNU ld < 2.44 (e.g. Rtools45's ld 2.43.1, binutils bug 31092) mislinks,
+# causing R to crash with 0xC0000005 when loading/calling the package DLL.
+# When that combination is detected, link with the LLD bundled with Rust.
+rm -f src/rust_link_flags.mk
+RUSTC_VER="$(rustc --version | tr -d '\r')"
+RUSTC_MAJOR="$(echo "${RUSTC_VER}" | sed -n 's/^rustc \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1/p')"
+RUSTC_MINOR="$(echo "${RUSTC_VER}" | sed -n 's/^rustc \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\2/p')"
+
+RUSTC_GE_101=0
+if [ "${RUSTC_MAJOR:-0}" -gt 1 ] || { [ "${RUSTC_MAJOR:-0}" -eq 1 ] && [ "${RUSTC_MINOR:-0}" -ge 101 ]; }; then
+  RUSTC_GE_101=1
+fi
+
+if [ "${RUSTC_GE_101}" -eq 1 ]; then
+  R_EXE="${R_HOME}/bin${R_ARCH_BIN}/R.exe"
+  if [ ! -f "${R_EXE}" ]; then
+    R_EXE="${R_HOME}/bin${R_ARCH_BIN}/R"
+  fi
+  if [ ! -f "${R_EXE}" ]; then
+    R_EXE="${R_HOME}/bin/R.exe"
+  fi
+  CC_BIN="$("${R_EXE}" CMD config CC 2>/dev/null | tr -d '\r' || true)"
+  if [ -z "${CC_BIN}" ]; then
+    CC_BIN="gcc"
+  fi
+  TARGET_TRIPLET="$(${CC_BIN} -dumpmachine 2>/dev/null | tr -d '\r' || true)"
+  LD_BANNER="$(${CC_BIN} -Wl,--version 2>/dev/null | tr -d '\r' | sed -n '1p' || true)"
+  LD_MAJOR="$(echo "${LD_BANNER}" | sed -n 's/^GNU ld .* \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1/p')"
+  LD_MINOR="$(echo "${LD_BANNER}" | sed -n 's/^GNU ld .* \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\2/p')"
+
+  IS_X86_64_MINGW=0
+  case "${TARGET_TRIPLET}" in
+    x86_64*mingw*) IS_X86_64_MINGW=1 ;;
+  esac
+
+  if [ "${IS_X86_64_MINGW}" -eq 1 ] && [ -n "${LD_MAJOR}" ] && [ -n "${LD_MINOR}" ]; then
+    LD_NUM=$((LD_MAJOR * 1000 + LD_MINOR))
+    if [ "${LD_NUM}" -lt 2044 ]; then
+      RUST_HOST="$(rustc -vV | tr -d '\r' | sed -n 's/^host: //p')"
+      RUST_SYSROOT="$(rustc --print sysroot | tr -d '\r' | tr '\\' '/')"
+      RUST_BIN="${RUST_SYSROOT}/lib/rustlib/${RUST_HOST}/bin"
+      RUST_LLD="${RUST_BIN}/gcc-ld/ld.lld.exe"
+      RUST_GCC="${RUST_BIN}/self-contained/x86_64-w64-mingw32-gcc.exe"
+
+      if [ ! -f "${RUST_LLD}" ]; then
+        echo "ERROR: ${RUSTC_VER} requires GNU ld >= 2.44 (found ${LD_MAJOR}.${LD_MINOR}) or Rust's bundled LLD." >&2
+        echo "Expected LLD at: ${RUST_LLD}" >&2
+        echo "Install Rust via https://rustup.rs (which bundles rust-lld) or use Rust 1.100.1." >&2
+        exit 1
+      fi
+
+      echo "Using Rust's bundled LLD (${RUST_BIN}/gcc-ld) because GNU ld ${LD_MAJOR}.${LD_MINOR} < 2.44 breaks native TLS in ${RUSTC_VER}"
+      printf 'RWORD_LINK_FLAGS = -fuse-ld=lld "-B%s/gcc-ld"\n' "${RUST_BIN}" > src/rust_link_flags.mk
+      if [ "${RUST_HOST}" = "x86_64-pc-windows-gnu" ] && [ -f "${RUST_GCC}" ]; then
+        printf 'RWORD_CARGO_LINKER = %s\n' "${RUST_GCC}" >> src/rust_link_flags.mk
+      fi
+    fi
+  fi
+fi
+
 if [ -f src/rust/vendor.tar.xz ]; then
   echo "Extracting vendored Rust crates for offline Windows build..."
   tar -xf src/rust/vendor.tar.xz -C src/rust
