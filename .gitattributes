@@ -2,6 +2,7 @@
 *.rs text eol=lf
 *.toml text eol=lf
 *.R text eol=lf
+*.Rmd text eol=lf
 *.c text eol=lf
 *.h text eol=lf
 r-pkg/configure text eol=lf
