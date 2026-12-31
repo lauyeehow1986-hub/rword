@@ -6,7 +6,7 @@ and `rword-sdt.lua`) into `file.path(dir, "_extensions", "rword")`.
 ## Usage
 
 ``` r
-rword_use_quarto_extension(dir = ".", overwrite = FALSE)
+rword_use_quarto_extension(dir, overwrite = FALSE)
 ```
 
 ## Arguments
@@ -14,7 +14,9 @@ rword_use_quarto_extension(dir = ".", overwrite = FALSE)
 - dir:
 
   Target project directory where `_extensions/rword/` will be created
-  (default `"."`).
+  (required; for example
+  [`tempdir()`](https://rdrr.io/r/base/tempfile.html) or a project
+  directory).
 
 - overwrite:
 

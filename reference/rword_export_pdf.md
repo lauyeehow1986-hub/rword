@@ -7,7 +7,7 @@ Export a document to PDF via the headless `wordcraft-cli` binary
 ``` r
 rword_export_pdf(
   input_docx,
-  output_pdf = sub("\\.docx$", ".pdf", input_docx, ignore.case = TRUE),
+  output_pdf,
   profile = c("standard", "pdf-a", "pdf-ua")
 )
 ```
@@ -20,8 +20,7 @@ rword_export_pdf(
 
 - output_pdf:
 
-  Destination `.pdf` file path (defaults to replacing `.docx` with
-  `.pdf`).
+  Destination `.pdf` file path (required; no default write path is set).
 
 - profile:
 

@@ -19,5 +19,5 @@ rword_addin_pull_redlines(path = NULL)
 
 ## Value
 
-Invisibly returns the extracted redlines `data.frame`, or `NULL` if no
-target `.docx` file is available.
+Returns the extracted redlines `data.frame` (or `tibble`), or `NULL`
+invisibly if no target `.docx` file is available.
