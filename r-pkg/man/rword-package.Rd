@@ -8,7 +8,7 @@
 \description{
 \if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
 
-Provides a pure-Rust, Microsoft Office-independent lossless Office Open Extensible Markup Language (OOXML) engine backed by 'ooxmlsdk', a self-contained interactive visual viewer and editor for 'RStudio' and web browsers, and an optional live JavaScript Object Notation (JSON) control-channel bridge to the native graphics processing unit (GPU) rendered 'WordCraft' desktop word processor. Supports automatic bidirectional code and document synchronization via 'tree-sitter-r' abstract syntax tree lenses and file watchers, surgical live-linked statistical structured document tag ('w:sdt') Content Controls, Track Changes pull-back, parallel multi-document corpus analytics via 'rayon', tamper-evident Secure Hash Algorithm 256-bit (SHA-256) provenance sealing, sensitive metadata removal, and font-metric compatibility auditing.
+Provides a pure-Rust, Microsoft Office-independent lossless Office Open Extensible Markup Language ('OOXML') engine backed by 'ooxmlsdk', a self-contained interactive visual viewer and editor for 'RStudio' and web browsers, and an optional live JavaScript Object Notation (JSON) control-channel bridge to the native graphics processing unit (GPU) rendered 'WordCraft' desktop word processor. Supports automatic bidirectional code and document synchronization via 'tree-sitter-r' abstract syntax tree lenses and file watchers, surgical live-linked statistical structured document tag ('w:sdt') Content Controls, Track Changes pull-back, parallel multi-document corpus analytics via 'rayon', tamper-evident Secure Hash Algorithm 256-bit ('SHA-256') provenance sealing, sensitive metadata removal, and font-metric compatibility auditing.
 }
 \seealso{
 Useful links:
@@ -21,11 +21,6 @@ Useful links:
 }
 \author{
 \strong{Maintainer}: Yee How Lau \email{lauyeehow1986@gmail.com} [copyright holder]
-
-Authors:
-\itemize{
-  \item Yee How Lau \email{lauyeehow1986@gmail.com} [copyright holder]
-}
 
 }
 \keyword{internal}
