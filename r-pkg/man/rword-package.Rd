@@ -22,5 +22,10 @@ Useful links:
 \author{
 \strong{Maintainer}: Yee How Lau \email{lauyeehow1986@gmail.com} [copyright holder]
 
+Authors:
+\itemize{
+  \item Yee How Lau \email{lauyeehow1986@gmail.com} [copyright holder]
+}
+
 }
 \keyword{internal}
