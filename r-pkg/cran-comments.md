@@ -35,16 +35,24 @@ corpus ingestion (`rword_corpus_db()`), out-of-core streaming mail merge
 
 ## R CMD check results
 
-* **Win-builder `R-devel`** (`r-devel-windows-x86_64`, GCC 14.3.0, pre-review
-  `0.5.0` tarball prior to the three doc/default-path adjustments above):
-  `0 errors | 0 warnings | 1 NOTE` (`New submission`).
-* **GitHub Actions multi-OS CI** (`r-lib/actions/check-r-package@v2`, all 8/8
-  jobs green on `main` including `R CMD check` on Ubuntu, macOS, Windows,
-  dedicated Rust MSRV `1.88.0`, and Linux Valgrind/ASan/Miri/coverage/fuzz).
-* Local post-fix checks: `roxygen2::roxygenise()`,
-  `spelling::spell_check_package()`, `urlchecker::url_check()`, and targeted
-  unit tests for all three review fixes pass cleanly; full multi-OS CI re-run
-  triggered on this commit.
+* **GitHub Actions multi-OS CI** (run `52874497484`, commit `026d1f4`,
+  `r-lib/actions/check-r-package@v2`): all **8/8** jobs green, including:
+  - `R CMD check --as-cran` on `ubuntu-latest`, `macos-latest`, and
+    `windows-latest` (Windows built with `rustc 1.101.0` + Rtools45 via
+    Rust's bundled LLD safeguard in `configure.win`/`Makevars.win` for native
+    TLS with GNU `ld < 2.44` / `binutils` bug 31092 / `rust-lang/rust#159021`),
+  - dedicated Rust MSRV `1.88.0` offline check, and
+  - Linux Valgrind, ASan/UBSan, Miri, coverage, and fuzz checks.
+  Windows `R CMD check` verified `0 errors | 0 warnings | 0 NOTEs` and
+  `testthat`: `FAIL 0 | WARN 0 | SKIP 1 | PASS 969` (run `52866165384` /
+  `52874497484`).
+* **Win-builder `R-devel`** (`r-devel-windows-x86_64`, GCC 14.3.0):
+  - Pre-review `0.5.0` tarball returned `0 errors | 0 warnings | 1 NOTE`
+    (`New submission`).
+  - Fresh Win-builder `R-devel` check submitted for the final post-review
+    `0.5.0` tarball.
+* **Local checks**: `scripts/cran-autofix.R --check` (including `spelling`)
+  and `urlchecker::url_check("r-pkg")` pass with 0 issues.
 
 ## Test environments
 
